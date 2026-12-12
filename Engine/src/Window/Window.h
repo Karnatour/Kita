@@ -1,7 +1,6 @@
 #pragma once
 #include <string>
 
-#define GLFW_INCLUDE_NONE
 // ReSharper disable once CppUnusedIncludeDirective
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>

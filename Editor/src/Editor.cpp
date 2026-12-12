@@ -104,22 +104,31 @@ void Editor::onRender() {
     const double dt = Kita::Time::getDeltaTime();
     static double timer = 0.0;
     static double displayedDt = 0.0;
+    static double displayedFps = 0.0;
+    static int frameCount = 0;
 
     timer += dt;
+    frameCount++;
 
     if (timer >= 0.5) {
-        timer = 0.0;
-        displayedDt = dt;
-    }
+        displayedFps = frameCount / timer;
+        displayedDt = (timer / frameCount) * 1000.0;
 
-    Kita::Entity activeCamera = Kita::Entity(&m_sandbox->getScene(), m_sandbox->getScene().view<Kita::ActiveCamera>().front());
+        timer = 0.0;
+        frameCount = 0;
+    }
+    Kita::Entity activeCamera(&m_sandbox->getScene(), m_sandbox->getScene().view<Kita::ActiveCamera>().front());
     auto& cameraComponent = activeCamera.getComponent<Kita::CameraComponent>();
-    ImGui::Text("Frame time: %.3f ms | FPS: %.0f", displayedDt * 1000.0, 1.0 / displayedDt);
+    ImGui::Text("Frame time: %.3f ms | FPS: %.0f", displayedDt, displayedFps);
     ImGui::Text("Position: %.2f %.2f %.2f", cameraComponent.properties.position.x, cameraComponent.properties.position.y, cameraComponent.properties.position.z);
+    auto speed = 0.0f;
+    Kita::Entity vehicle = Kita::Entity(&m_sandbox->getScene(), m_sandbox->getScene().view<Kita::VehicleComponent>().front());
+    speed = vehicle.getComponent<Kita::VehicleComponent>().properties.vehicleConstraint->GetVehicleBody()->GetLinearVelocity().Length() * 3.6f;
+    ImGui::Text("Vehicle speed: %.2f km/h", speed);
     ImGui::Text("Mesh count: %d", static_cast<int>(Kita::Engine::getEngine()->getAssetManager().getTotalNumberOfAssetsForBucket<Kita::Mesh>()));
     ImGui::Text("Free slots in render pool: %d", static_cast<int>(m_sandbox->getScene().getSystem<Kita::TerrainSystem>()->getChunkRenderPool().freeSlotCount()));
     const auto [drawn, total] = m_sandbox->getScene().getSystem<Kita::TerrainSystem>()->getChunkRenderPool().getRenderCullingStatistic();
-    ImGui::Text("Render pool culling: drawn %d, total %d", static_cast<int>(drawn), static_cast<int>(total));
+    ImGui::Text("Render pool drawn/total %d/%d", static_cast<int>(drawn), static_cast<int>(total));
     ImGui::End();
 
     /*

@@ -12,27 +12,24 @@ namespace Kita {
         return Order::ENVIRONMENT;
     }
 
-    void EnvironmentSystem::update([[maybe_unused]] Scene& scene) {
+    void EnvironmentSystem::update() {
         if (Engine::getEngine()->isFirstFrame()) {
             EventManager::listenToEvent<ViewportResized>([this](const ViewportResized& event) { onViewportResized(event); });
         }
     }
 
-    void EnvironmentSystem::render(Scene& scene) {
+    void EnvironmentSystem::render() {
         KITA_ENGINE_PROFILE("Environment system render");
         const auto debugScope = DebugScope::createPtr();
         debugScope->scope("Environment pass");
 
-        const auto activeCamera = Entity(&scene, scene.view<ActiveCamera>().front());
+        const auto activeCamera = Entity(&m_scene, m_scene.view<ActiveCamera>().front());
         if (!activeCamera) {
             return;
         }
 
         auto& assetManager = Engine::getEngine()->getAssetManager();
         auto& renderer = Engine::getEngine()->getRenderer();
-        if (m_quadMeshAssetID == AssetManager::INVALID_ASSET_ID) {
-            m_quadMeshAssetID = assetManager.getOrCreateAsset<Mesh>(AssetKey{Geometry::getQuadKey()}, {}, Geometry::getQuadData()).id;
-        }
 
         if (m_shaderAssetID == AssetManager::INVALID_ASSET_ID) {
             m_shaderAssetID = assetManager.getOrCreateAsset<Shader>(AssetKey{"KitaPostProcessVertex.glsl", "KitaEnvironmentFragment.glsl"}, {}, std::vector{Shader::vert(), Shader::frag()}).id;
@@ -44,10 +41,10 @@ namespace Kita {
 
         if (m_environmentalFBO == nullptr) {
             m_environmentalFBO = m_environmentalFBO->createPtr(std::nullopt, {});
-            m_environmentalFBO->attachExternalTexture(BufferType::COLOR, *Engine::getEngine()->getRenderer().getMainFramebuffer().getColorTexture());
+            m_environmentalFBO->attachExternalTexture(BuffType::COLOR, *Engine::getEngine()->getRenderer().getMainFramebuffer().getColorTexture(0));
         }
 
-        auto [fogColor, fogStart,fogEnd,fogDensity,fogMode] = scene.contextGet<EnvironmentComponent>()->properties.fogProperties;
+        auto [fogColor, fogStart,fogEnd,fogDensity,fogMode] = m_scene.contextGet<EnvironmentComponent>()->properties.fogProperties;
         const auto environmentUBOLayout = EnvironmentUBOLayout{.fogColor = glm::vec4(fogColor, 1.0f), .fogParams = glm::vec4(fogStart, fogEnd, fogDensity, static_cast<float>(fogMode))};
 
         m_environmentUBO->bind(3);
@@ -64,14 +61,14 @@ namespace Kita {
         shader.setUniformMat4("invViewProj", glm::inverse(projection * viewRotation));
 
         renderer.disableCapability(Capability::DEPTH_TEST);
-        renderer.disableBufferWrite(BufferType::DEPTH);
+        renderer.disableBufferWrite(BuffType::DEPTH);
         renderer.enableCapability(Capability::BLEND);
         renderer.setBlendFunc(BlendFunc::SRC_ALPHA, BlendFunc::ONE_MINUS_SRC_ALPHA);
 
-        renderer.renderMesh(assetManager.getAsset<Mesh>(m_quadMeshAssetID), shader, glm::mat4(1.0f), {{renderer.getMainFramebuffer().getDepthTexture()}});
+        renderer.renderMesh(assetManager.getAsset<Mesh>(AssetKey{Geometry::getQuadKey()}), shader, glm::mat4(1.0f), {{renderer.getMainFramebuffer().getDepthTexture()}});
 
         renderer.disableCapability(Capability::BLEND);
-        renderer.enableBufferWrite(BufferType::DEPTH);
+        renderer.enableBufferWrite(BuffType::DEPTH);
         renderer.enableCapability(Capability::DEPTH_TEST);
 
         m_environmentalFBO->unbind();
@@ -79,7 +76,7 @@ namespace Kita {
 
     void EnvironmentSystem::onViewportResized(const ViewportResized&) {
         if (m_environmentalFBO != nullptr) {
-            m_environmentalFBO->attachExternalTexture(BufferType::COLOR, *Engine::getEngine()->getRenderer().getMainFramebuffer().getColorTexture());
+            m_environmentalFBO->attachExternalTexture(BuffType::COLOR, *Engine::getEngine()->getRenderer().getMainFramebuffer().getColorTexture(0));
         }
     }
 } // Kita

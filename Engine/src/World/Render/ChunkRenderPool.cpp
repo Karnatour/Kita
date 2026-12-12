@@ -27,7 +27,6 @@ namespace Kita {
 
         m_visibleCommands.clear();
         for (const auto& cmd : m_commands) {
-            // ReSharper disable once CppTooWideScopeInitStatement
             const auto& AABB = m_slotToAABB[cmd.baseInstance];
             if (frustum.insideFrustum(AABB) || AABB.getDistanceSqXZ(camXZ) <= cullDistanceOffset * cullDistanceOffset) {
                 m_visibleCommands.push_back(cmd);

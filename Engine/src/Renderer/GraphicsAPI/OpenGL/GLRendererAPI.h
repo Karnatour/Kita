@@ -7,12 +7,15 @@
 namespace Kita {
     class GLRendererAPI final : public RendererAPI {
     public:
-        static GLenum convertBufferTypeToInternalFormat(BufferType buffer);
+        static GLenum convertBufferTypeToInternalFormat(BuffType buffer);
+        static GLenum convertBufferTypeToGL(BuffType buffer);
         static GLenum convertCapabilityToGL(Capability capability);
         static GLenum convertDrawModeToGL(DrawMode drawMode);
         static GLenum convertBlendFuncToGL(BlendFunc function);
         static GLbitfield convertBitToGL(ClearBit bit);
         static GLenum convertAttributeTypeToGL(VertexAttribute::Type type);
+        static GLenum convertClipControlOriginToGL(ClipControlOrigin origin);
+        static GLenum convertClipControlDepthToGL(ClipControlDepth depth);
 
     private:
         void setupDebug() override;
@@ -24,11 +27,14 @@ namespace Kita {
 
         void enableCapability(Capability capability) override;
         void disableCapability(Capability capability) override;
-        void enableBufferWrite(BufferType bufferType) override;
-        void disableBufferWrite(BufferType bufferType) override;
+        void enableBufferWrite(BuffType bufferType) override;
+        void disableBufferWrite(BuffType bufferType) override;
         void setDepthFunc(DepthFunction function) override;
+        void setDepthClear(double value) override;
         void setCullMode(CullMode mode) override;
         void setBlendFunc(BlendFunc functionSrc, BlendFunc functionDst) override;
+        void setBlendFuncForTarget(size_t target, BlendFunc functionSrc, BlendFunc functionDst) override;
+        void setClipControl(ClipControlOrigin origin, ClipControlDepth depth) override;
 
         void drawArrays(DrawMode mode, size_t verticesCount) override;
         void multiDrawArraysIndirect(DrawMode mode, size_t drawCount) override;

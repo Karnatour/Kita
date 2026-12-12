@@ -3,47 +3,130 @@
 #include "../../Scene.h"
 #include "../../../DebugScope.h"
 #include "../../../../Core/Engine.h"
+#include "../../../../Events/EventManager.h"
 #include "../Components/Components.h"
 
 namespace Kita {
-    struct DirectionalShadowProperties;
-
     int GeometrySystem::getOrder() {
         return Order::GEOMETRY;
     }
 
-    void GeometrySystem::update([[maybe_unused]] Scene& scene) {
+    void GeometrySystem::update() {
+        if (Engine::getEngine()->isFirstFrame()) {
+            EventManager::listenToEvent<ViewportResized>([this](const ViewportResized& event) { onViewportResized(event); });
+        }
     }
 
-    void GeometrySystem::render(Scene& scene) {
+    void GeometrySystem::render() {
         KITA_ENGINE_PROFILE("Geometry system render");
         const auto debugScope = DebugScope::createPtr();
         debugScope->scope("Geometry pass");
 
-        const auto& assetManager = Engine::getEngine()->getAssetManager();
+        // ReSharper disable once CppLocalVariableMayBeConst
         auto& renderer = Engine::getEngine()->getRenderer();
         renderer.getMainFramebuffer().bind();
 
-        for (const auto& [entity, children,transformation] : scene.view<ChildrenComponent, TransformationComponent, RenderInMainPass>().each()) {
-            for (const auto child : children.children) {
-                if (Entity childEntity(&scene, child); childEntity.hasAllComponents<MeshComponent, MaterialComponent>()) {
-                    Mesh& mesh = assetManager.getAsset<Mesh>(childEntity.getComponent<MeshComponent>().meshID);
-
-                    auto material = childEntity.getComponent<MaterialComponent>();
-                    Shader& shader = assetManager.getAsset<Shader>(material.shaderID);
-
-                    shader.bind();
-                    shader.setUniformFloat("iblIntensity", scene.contextGet<SceneSettingsComponent>()->properties.iblIntensity); //TODO Move to UBO ?
-
-                    renderer.renderMesh(mesh, shader, transformation.worldModel, fetchTextures(assetManager, material, scene));
-                }
-            }
+        m_skyboxTexture = &Engine::getEngine()->getAssetManager().getAsset<Texture>(m_scene.contextGet<SkyboxComponent>()->skyboxID);
+        if (const auto* directionalShadowComponent = m_scene.contextGet<DirectionalShadowComponent>()) {
+            m_directionalShadowTexture = directionalShadowComponent->properties.texture;
         }
+
+        renderOpaque();
+        renderCutout();
+        renderTransparent();
+        renderComposite();
 
         renderer.getMainFramebuffer().unbind();
     }
 
-    std::array<Texture*, 9> GeometrySystem::fetchTextures(const AssetManager& assetManager, const MaterialComponent& materialCmp, Scene& scene) {
+    void GeometrySystem::onViewportResized(const ViewportResized& event) {
+        if (m_transparentFBO != nullptr) {
+            m_transparentFBO->resize(event.getResolution());
+            m_transparentFBO->attachExternalTexture(BuffType::DEPTH, *Engine::getEngine()->getRenderer().getMainFramebuffer().getDepthTexture());
+        }
+    }
+
+    void GeometrySystem::renderOpaque() {
+        const auto debugScope = DebugScope::createPtr();
+        debugScope->scope("Geometry opaque pass");
+
+        for (const auto& [entity, childrenComponent, transformationComponent] : m_scene.view<ChildrenComponent, TransformationComponent, RenderInMainPass>().each()) {
+            renderLayer<RenderInOpaqueLayer>(childrenComponent.children, transformationComponent.worldModel);
+        }
+    }
+
+    void GeometrySystem::renderCutout() {
+        const auto debugScope = DebugScope::createPtr();
+        debugScope->scope("Geometry cutout pass");
+
+        auto& renderer = Engine::getEngine()->getRenderer();
+
+        renderer.disableCapability(Capability::CULL_FACE);
+        for (const auto& [entity, childrenComponent, transformationComponent] : m_scene.view<ChildrenComponent, TransformationComponent, RenderInMainPass>().each()) {
+            renderLayer<RenderInCutoutLayer>(childrenComponent.children, transformationComponent.worldModel);
+        }
+        renderer.enableCapability(Capability::CULL_FACE);
+    }
+
+    void GeometrySystem::renderTransparent() {
+        const auto debugScope = DebugScope::createPtr();
+        debugScope->scope("Geometry transparent pass");
+
+        auto& renderer = Engine::getEngine()->getRenderer();
+
+        if (m_transparentFBO == nullptr) {
+            m_transparentFBO = FrameBuffer::createPtr(
+                renderer.getViewport(),
+                {
+                    FrameBuffer::AttachInfo{.bufT = BuffType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE, .format = Texture::TextureFormat::RGBA16F, .textureType = Texture::TextureType::ACCUMULATION},
+                    FrameBuffer::AttachInfo{.bufT = BuffType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE, .format = Texture::TextureFormat::R8, .textureType = Texture::TextureType::REVEALAGE}
+                });
+            m_transparentFBO->attachExternalTexture(BuffType::DEPTH, *renderer.getMainFramebuffer().getDepthTexture());
+        }
+
+        renderer.disableBufferWrite(BuffType::DEPTH);
+        renderer.enableCapability(Capability::BLEND);
+        renderer.setBlendFuncForTarget(0, BlendFunc::ONE, BlendFunc::ONE);
+        renderer.setBlendFuncForTarget(1, BlendFunc::ZERO, BlendFunc::ONE_MINUS_SRC_COLOR);
+
+        m_transparentFBO->bind();
+        m_transparentFBO->clear(BuffType::COLOR, 0, glm::vec4(0.0f)); // accumulation buffer
+        m_transparentFBO->clear(BuffType::COLOR, 1, glm::vec4(1.0f)); // revealage buffer
+
+        for (const auto& [entity, childrenComponent, transformationComponent] : m_scene.view<ChildrenComponent, TransformationComponent, RenderInMainPass>().each()) {
+            renderLayer<RenderInTransparentLayer>(childrenComponent.children, transformationComponent.worldModel);
+        }
+
+        renderer.getMainFramebuffer().bind();
+        renderer.disableCapability(Capability::BLEND);
+        renderer.enableBufferWrite(BuffType::DEPTH);
+    }
+
+    void GeometrySystem::renderComposite() {
+        const auto debugScope = DebugScope::createPtr();
+        debugScope->scope("Geometry composite pass");
+
+        auto& renderer = Engine::getEngine()->getRenderer();
+        auto& assetManager = Engine::getEngine()->getAssetManager();
+
+        renderer.disableBufferWrite(BuffType::DEPTH);
+        renderer.setDepthFunc(DepthFunction::ALWAYS);
+        renderer.enableCapability(Capability::BLEND);
+        renderer.setBlendFunc(BlendFunc::SRC_ALPHA, BlendFunc::ONE_MINUS_SRC_ALPHA);
+        renderer.getMainFramebuffer().bind();
+
+        if (m_compositeShaderAssetID == AssetManager::INVALID_ASSET_ID) {
+            m_compositeShaderAssetID = assetManager.getOrCreateAsset<Shader>(AssetKey{"KitaCompositeVertex.glsl", "KitaCompositeFragment.glsl"}, {}, std::vector{Shader::vert(), Shader::frag()}).id;
+        }
+
+        renderer.renderMesh(assetManager.getAsset<Mesh>(AssetKey{Geometry::getQuadKey()}), assetManager.getAsset<Shader>(m_compositeShaderAssetID), glm::mat4(1.0f), {{m_transparentFBO->getColorTexture(0), m_transparentFBO->getColorTexture(1)}});
+
+        renderer.disableCapability(Capability::BLEND);
+        renderer.setDepthFunc(DepthFunction::GREATER);
+        renderer.enableBufferWrite(BuffType::DEPTH);
+    }
+
+    std::array<Texture*, 9> GeometrySystem::fetchTextures(const AssetManager& assetManager, const MaterialComponent& materialCmp) const {
         KITA_ENGINE_PROFILE("Texture fetch");
         std::array<Texture*, 9> textures = {};
 
@@ -71,16 +154,9 @@ namespace Kita {
             textures[6] = &assetManager.getAsset<Texture>(materialCmp.opacityTextureID);
         }
 
-        //TODO Fetch only once
-        if (const Entity skyboxEntity(&scene, scene.view<SkyboxComponent>().front()); skyboxEntity) {
-            if (const auto& skyboxCmp = skyboxEntity.getComponent<SkyboxComponent>(); skyboxCmp.irradianceCubemapID != AssetManager::INVALID_ASSET_ID) {
-                textures[7] = &assetManager.getAsset<Texture>(skyboxCmp.irradianceCubemapID);
-            }
-        }
+        textures[7] = m_skyboxTexture;
 
-        if (const auto dirShadowComponent = scene.contextGet<DirectionalShadowComponent>()) {
-            textures[8] = dirShadowComponent->properties.texture;
-        }
+        textures[8] = m_directionalShadowTexture;
 
         return textures;
     }

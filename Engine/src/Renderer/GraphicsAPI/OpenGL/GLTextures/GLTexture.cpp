@@ -8,39 +8,94 @@
 #include "../../../../Assets/AssetManager.h"
 
 namespace Kita {
+    namespace {
+        GLenum convertTextureFormatToGL(const Texture::TextureFormat format) {
+            switch (format) {
+                case Texture::TextureFormat::R8:
+                    return GL_R8;
+                case Texture::TextureFormat::RG8:
+                    return GL_RG8;
+                case Texture::TextureFormat::RGB8:
+                    return GL_RGB8;
+                case Texture::TextureFormat::RGBA8:
+                    return GL_RGBA8;
+                case Texture::TextureFormat::SRGB8:
+                    return GL_SRGB8;
+                case Texture::TextureFormat::SRGB8_ALPHA8:
+                    return GL_SRGB8_ALPHA8;
+                case Texture::TextureFormat::R16:
+                    return GL_R16;
+                case Texture::TextureFormat::RG16:
+                    return GL_RG16;
+                case Texture::TextureFormat::RGB16:
+                    return GL_RGB16;
+                case Texture::TextureFormat::RGBA16:
+                    return GL_RGBA16;
+                case Texture::TextureFormat::R16F:
+                    return GL_R16F;
+                case Texture::TextureFormat::RG16F:
+                    return GL_RG16F;
+                case Texture::TextureFormat::RGB16F:
+                    return GL_RGB16F;
+                case Texture::TextureFormat::RGBA16F:
+                    return GL_RGBA16F;
+                case Texture::TextureFormat::R32F:
+                    return GL_R32F;
+                case Texture::TextureFormat::RG32F:
+                    return GL_RG32F;
+                case Texture::TextureFormat::RGB32F:
+                    return GL_RGB32F;
+                case Texture::TextureFormat::RGBA32F:
+                    return GL_RGBA32F;
+                case Texture::TextureFormat::DEPTH16:
+                    return GL_DEPTH_COMPONENT16;
+                case Texture::TextureFormat::DEPTH24:
+                    return GL_DEPTH_COMPONENT24;
+                case Texture::TextureFormat::DEPTH32F:
+                    return GL_DEPTH_COMPONENT32F;
+                case Texture::TextureFormat::DEPTH24_STENCIL8:
+                    return GL_DEPTH24_STENCIL8;
+                case Texture::TextureFormat::DEPTH32F_STENCIL8:
+                    return GL_DEPTH32F_STENCIL8;
+            }
+
+            return GL_NONE;
+        }
+    }
+
     GLTexture::~GLTexture() {
         if (m_texture != 0) {
             glDeleteTextures(1, &m_texture);
         }
     }
 
-    std::expected<void, Texture::TextureError> GLTexture::createTexture(std::vector<std::filesystem::path> texturePaths, const TextureType textureType, const std::optional<std::pair<int, int>> resolution) {
+    std::expected<void, Texture::TextureError> GLTexture::createTexture(std::vector<std::filesystem::path> texturePaths, const TextureType textureType, const std::optional<std::pair<int, int>> resolution, const std::optional<TextureFormat> format) {
         m_paths = std::move(texturePaths);
         m_textureType = textureType;
 
         switch (textureType) {
             case TextureType::NONE:
                 KITA_ENGINE_ASSERT(false, "TextureType::NONE is not a valid selection");
-            case TextureType::ALBEDO:
-            case TextureType::METALLIC_ROUGHNESS:
-                break;
             case TextureType::CUBEMAP:
                 return createCubemapTexture(resolution.value());
-            case TextureType::COLOR:
-            case TextureType::DEPTH:
-            case TextureType::STENCIL:
-                break;
             case TextureType::SKYBOX:
                 return createSkyboxTexture();
-            case TextureType::NORMAL:
-                break;
+            case TextureType::DEPTH_ARRAY:
+                KITA_ENGINE_ASSERT(false, "Trying to create DEPTH_ARRAY texture with createTexture() func, use createBufferTypeTextureArray() instead"); //TODO Probably merge inside here
+                return std::unexpected(TextureError{.code = TextureErrorCode::PROPERTIES_MISMATCH, .errorStr = "Trying to create DEPTH_ARRAY texture with createTexture() func, use createBufferTypeTextureArray() instead"});
             case TextureType::DISPLACEMENT:
                 m_highPrecision = true;
                 break;
-            case TextureType::DEPTH_ARRAY:
-                KITA_ENGINE_ASSERT(false, "Trying to create DEPTH_ARRAY texture with createTexture() func, use createBufferTypeTextureArray() instead"); //TODO Probably merge inside here
+            case TextureType::ALBEDO:
+            case TextureType::METALLIC_ROUGHNESS:
+            case TextureType::COLOR:
+            case TextureType::DEPTH:
+            case TextureType::STENCIL:
+            case TextureType::NORMAL:
             case TextureType::AMBIENT_OCCLUSION:
             case TextureType::OPACITY:
+            case TextureType::ACCUMULATION:
+            case TextureType::REVEALAGE:
                 break;
         }
 
@@ -70,9 +125,7 @@ namespace Kita {
             glTextureStorage3D(m_texture, levels, internalFormat, m_width, m_height, static_cast<GLsizei>(m_paths.size()));
         }
 
-#ifdef KITA_BUILD_DEBUG
         glObjectLabel(GL_TEXTURE, m_texture, -1, m_paths.front().string().c_str());
-#endif
 
         glTextureParameteri(m_texture, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTextureParameteri(m_texture, GL_TEXTURE_WRAP_T, GL_REPEAT);
@@ -81,7 +134,7 @@ namespace Kita {
 
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
-        const GLenum textureFormat = getTextureFormat();
+        const GLenum textureFormat = format.has_value() ? convertTextureFormatToGL(format.value()) : getTextureFormat();
         const GLenum pixelType = m_highPrecision ? GL_UNSIGNED_SHORT : GL_UNSIGNED_BYTE;
 
         for (size_t i = 0; i < m_paths.size(); ++i) {
@@ -90,7 +143,7 @@ namespace Kita {
             const std::string fullPath = (AssetManager::TEXTURE_PREFIX / path.string()).string();
 
             const void* pixels = nullptr;
-            int unused_w,unused_h,unused_ch; // stb_image would otherwise crash
+            int unused_w, unused_h, unused_ch; // stb_image would otherwise crash
             if (m_highPrecision) {
                 pixels = stbi_load_16(fullPath.c_str(), &unused_w, &unused_h, &unused_ch, 0);
             } else {
@@ -162,67 +215,57 @@ namespace Kita {
         return {};
     }
 
-    void GLTexture::createBufferTypeTexture(const std::pair<int, int> resolution, const BufferType bufferType, const bool highPrecision) {
+    void GLTexture::createBufferTypeTexture(const std::pair<int, int> resolution, const BuffType bufferType, const bool highPrecision, const std::optional<TextureFormat> format, const std::optional<TextureType> textureType) {
         glCreateTextures(GL_TEXTURE_2D, 1, &m_texture);
         glTextureParameteri(m_texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
         glTextureParameteri(m_texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
-        constexpr float borderColor[] = {1.0, 1.0, 1.0, 1.0};
+        constexpr float borderColor[] = {0.0f, 0.0f, 0.0f, 0.0f};
         glTextureParameterfv(m_texture, GL_TEXTURE_BORDER_COLOR, borderColor);
 
         switch (bufferType) {
-            case BufferType::COLOR:
+            case BuffType::COLOR:
                 m_textureType = TextureType::COLOR;
                 glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
                 glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-                glTextureStorage2D(m_texture, 1, highPrecision ? GL_RGBA32F : GL_RGBA8, resolution.first, resolution.second);
+                glTextureStorage2D(m_texture, 1, format.has_value() ? convertTextureFormatToGL(format.value()) : (highPrecision ? GL_RGBA32F : GL_RGBA8), resolution.first, resolution.second);
                 break;
-            case BufferType::DEPTH:
+            case BuffType::DEPTH:
                 m_textureType = TextureType::DEPTH;
                 glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
                 glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-                glTextureStorage2D(m_texture, 1, highPrecision ? GL_DEPTH_COMPONENT32F : GL_DEPTH_COMPONENT24, resolution.first, resolution.second);
-                break;
-            case BufferType::DEPTH_STENCIL:
-                m_textureType = TextureType::DEPTH;
-                glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-                glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-                glTextureStorage2D(m_texture, 1, highPrecision ? GL_DEPTH32F_STENCIL8 : GL_DEPTH24_STENCIL8, resolution.first, resolution.second);
+                glTextureStorage2D(m_texture, 1, format.has_value() ? convertTextureFormatToGL(format.value()) : (highPrecision ? GL_DEPTH32F_STENCIL8 : GL_DEPTH24_STENCIL8), resolution.first, resolution.second);
                 break;
             default:
                 KITA_ENGINE_ERROR("Trying to create unsupported buffertype framebuffer texture {}", magic_enum::enum_name(bufferType));
                 break;
         }
+
+        if (textureType.has_value()) {
+            m_textureType = textureType.value();
+        }
     }
 
-    void GLTexture::createBufferTypeTextureArray(const std::pair<int, int> resolution, const BufferType bufferType, const bool highPrecision, const int layersCount) {
+    void GLTexture::createBufferTypeTextureArray(const std::pair<int, int> resolution, const BuffType bufferType, const bool highPrecision, const int layersCount, const std::optional<TextureFormat> format) {
         glCreateTextures(GL_TEXTURE_2D_ARRAY, 1, &m_texture);
         glTextureParameteri(m_texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
         glTextureParameteri(m_texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
-        constexpr float borderColor[] = {1.0, 1.0, 1.0, 1.0};
+        constexpr float borderColor[] = {0.0f, 0.0f, 0.0f, 0.0f};
         glTextureParameterfv(m_texture, GL_TEXTURE_BORDER_COLOR, borderColor);
 
         switch (bufferType) {
-            case BufferType::COLOR:
+            case BuffType::COLOR:
                 m_textureType = TextureType::COLOR;
                 glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
                 glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-                glTextureStorage3D(m_texture, 1, highPrecision ? GL_RGBA32F : GL_RGBA8, resolution.first, resolution.second, layersCount);
+                glTextureStorage3D(m_texture, 1, format.has_value() ? convertTextureFormatToGL(format.value()) : (highPrecision ? GL_RGBA32F : GL_RGBA8), resolution.first, resolution.second, layersCount);
                 break;
-            case BufferType::DEPTH:
+            case BuffType::DEPTH:
                 m_textureType = TextureType::DEPTH_ARRAY;
                 glTextureParameteri(m_texture, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
-                glTextureParameteri(m_texture, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+                glTextureParameteri(m_texture, GL_TEXTURE_COMPARE_FUNC, GL_GEQUAL);
                 glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
                 glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-                glTextureStorage3D(m_texture, 1, highPrecision ? GL_DEPTH_COMPONENT32F : GL_DEPTH_COMPONENT24, resolution.first, resolution.second, layersCount);
-                break;
-            case BufferType::DEPTH_STENCIL:
-                m_textureType = TextureType::DEPTH_ARRAY;
-                glTextureParameteri(m_texture, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
-                glTextureParameteri(m_texture, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
-                glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-                glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-                glTextureStorage3D(m_texture, 1, highPrecision ? GL_DEPTH32F_STENCIL8 : GL_DEPTH24_STENCIL8, resolution.first, resolution.second, layersCount);
+                glTextureStorage3D(m_texture, 1, format.has_value() ? convertTextureFormatToGL(format.value()) : (highPrecision ? GL_DEPTH32F_STENCIL8 : GL_DEPTH24_STENCIL8), resolution.first, resolution.second, layersCount);
                 break;
             default:
                 KITA_ENGINE_ERROR("Trying to create unsupported buffertype framebuffer texture {}", magic_enum::enum_name(bufferType));
@@ -325,9 +368,7 @@ namespace Kita {
 
         glCreateTextures(gl.translate(image.target()), 1, &m_texture);
 
-#ifdef KITA_BUILD_DEBUG
         glObjectLabel(GL_TEXTURE, m_texture, -1, pathStr.c_str());
-#endif
 
         glTextureParameteri(m_texture, GL_TEXTURE_BASE_LEVEL, 0);
         glTextureParameteri(m_texture, GL_TEXTURE_MAX_LEVEL, static_cast<GLint>(image.levels() - 1));

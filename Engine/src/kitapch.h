@@ -16,6 +16,8 @@
 #undef FAR
 #undef near
 #undef far
+#undef OPAQUE
+#undef TRANSPARENT
 
 #include <iostream>
 #include <memory>
@@ -40,6 +42,7 @@
 #include <cstring>
 #include <cstddef>
 #include <typeinfo>
+#include <array>
 
 #include <glm/glm.hpp>
 #include <magic_enum/magic_enum.hpp>

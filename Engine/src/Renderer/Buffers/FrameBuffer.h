@@ -12,8 +12,10 @@ namespace Kita {
         };
 
         struct AttachInfo {
-            BufferType bufferType;
-            AttachType attachmentType;
+            BuffType bufT;
+            AttachType attT;
+            std::optional<Texture::TextureFormat> format = std::nullopt;
+            std::optional<Texture::TextureType> textureType = std::nullopt;
         };
 
         FrameBuffer(const FrameBuffer&) = delete;
@@ -25,15 +27,16 @@ namespace Kita {
         [[nodiscard]] static std::unique_ptr<FrameBuffer> createPtr(const std::optional<std::pair<int, int>>& resolution, std::initializer_list<AttachInfo> attachments, bool highPrecision = false, int layers = 0);
 
         virtual void attachCubemapFace(const Texture& cubemapTexture, int faceIndex) = 0;
-        virtual void attachExternalTexture(BufferType type, const Texture& texture) = 0;
+        virtual void attachExternalTexture(BuffType type, const Texture& texture) = 0;
         virtual void bind() = 0;
         virtual void unbind() = 0;
         virtual void resize(const std::pair<int, int>& newResolution) = 0;
+        virtual void clear(BuffType type, size_t target,const glm::vec4& value) = 0;
 
         unsigned int getFBO() const;
         std::pair<int, int> getResolution() const;
 
-        Texture* getColorTexture() const;
+        Texture* getColorTexture(size_t index) const;
         Texture* getDepthTexture() const;
 
         RenderBuffer* getColorRenderBuffer() const;
@@ -44,7 +47,7 @@ namespace Kita {
 
         unsigned int m_fbo = 0;
 
-        std::unique_ptr<Texture> m_colorTexture;
+        std::vector<std::unique_ptr<Texture>> m_colorTextures;
         std::unique_ptr<Texture> m_depthTexture;
 
         std::unique_ptr<RenderBuffer> m_colorRenderBuffer;

@@ -4,16 +4,26 @@
 #include <magic_enum/magic_enum.hpp>
 
 namespace Kita {
-    GLenum GLRendererAPI::convertBufferTypeToInternalFormat(const BufferType buffer) {
+    GLenum GLRendererAPI::convertBufferTypeToInternalFormat(const BuffType buffer) {
         switch (buffer) {
-            case BufferType::COLOR:
+            case BuffType::COLOR:
                 return GL_RGBA8;
-            case BufferType::DEPTH:
-                return GL_DEPTH_COMPONENT24;
-            case BufferType::DEPTH_STENCIL:
+            case BuffType::DEPTH:
                 return GL_DEPTH24_STENCIL8;
             default:
                 KITA_ENGINE_ERROR("Unknown bufferType when trying to convert BufferType to GL Internal format");
+                return GL_NONE;
+        }
+    }
+
+    GLenum GLRendererAPI::convertBufferTypeToGL(const BuffType buffer) {
+        switch (buffer) {
+            case BuffType::COLOR:
+                return GL_COLOR;
+            case BuffType::DEPTH:
+                return GL_DEPTH;
+            default:
+                KITA_ENGINE_ERROR("Unknown bufferType when trying to convert BufferType to GL");
                 return GL_NONE;
         }
     }
@@ -112,6 +122,30 @@ namespace Kita {
         }
     }
 
+    GLenum GLRendererAPI::convertClipControlOriginToGL(const ClipControlOrigin origin) {
+        switch (origin) {
+            case ClipControlOrigin::LOWER_LEFT:
+                return GL_LOWER_LEFT;
+            case ClipControlOrigin::UPPER_LEFT:
+                return GL_UPPER_LEFT;
+            default:
+                KITA_ENGINE_ERROR("Trying to convert unknown ClipControlOrigin to GL variation {} ", magic_enum::enum_name(origin));
+                return GL_NONE;
+        }
+    }
+
+    GLenum GLRendererAPI::convertClipControlDepthToGL(const ClipControlDepth depth) {
+        switch (depth) {
+            case ClipControlDepth::NEGATIVE_ONE_TO_ONE:
+                return GL_NEGATIVE_ONE_TO_ONE;
+            case ClipControlDepth::ZERO_TO_ONE:
+                return GL_ZERO_TO_ONE;
+            default:
+                KITA_ENGINE_ERROR("Trying to convert unknown ClipControlDepth to GL variation {} ", magic_enum::enum_name(depth));
+                return GL_NONE;
+        }
+    }
+
     void GLRendererAPI::setupDebug() {
         glEnable(GL_DEBUG_OUTPUT);
         glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
@@ -143,38 +177,26 @@ namespace Kita {
         glDisable(convertCapabilityToGL(capability));
     }
 
-    void GLRendererAPI::enableBufferWrite(const BufferType bufferType) {
+    void GLRendererAPI::enableBufferWrite(const BuffType bufferType) {
         switch (bufferType) {
-            case BufferType::COLOR:
+            case BuffType::COLOR:
                 //Enable all channels
                 glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
                 break;
-            case BufferType::DEPTH:
-                glDepthMask(GL_TRUE);
-                break;
-            case BufferType::STENCIL:
-                glStencilMask(GL_TRUE);
-                break;
-            case BufferType::DEPTH_STENCIL:
+            case BuffType::DEPTH:
                 glDepthMask(GL_TRUE);
                 glStencilMask(GL_TRUE);
                 break;
         }
     }
 
-    void GLRendererAPI::disableBufferWrite(const BufferType bufferType) {
+    void GLRendererAPI::disableBufferWrite(const BuffType bufferType) {
         switch (bufferType) {
-            case BufferType::COLOR:
+            case BuffType::COLOR:
                 //Disable all channels
                 glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
                 break;
-            case BufferType::DEPTH:
-                glDepthMask(GL_FALSE);
-                break;
-            case BufferType::STENCIL:
-                glStencilMask(GL_FALSE);
-                break;
-            case BufferType::DEPTH_STENCIL:
+            case BuffType::DEPTH:
                 glDepthMask(GL_FALSE);
                 glStencilMask(GL_FALSE);
                 break;
@@ -210,6 +232,10 @@ namespace Kita {
         }
     }
 
+    void GLRendererAPI::setDepthClear(const double value) {
+        glClearDepth(value);
+    }
+
     void GLRendererAPI::setCullMode(const CullMode mode) {
         switch (mode) {
             case CullMode::FRONT:
@@ -226,6 +252,14 @@ namespace Kita {
 
     void GLRendererAPI::setBlendFunc(const BlendFunc functionSrc, const BlendFunc functionDst) {
         glBlendFunc(convertBlendFuncToGL(functionSrc), convertBlendFuncToGL(functionDst));
+    }
+
+    void GLRendererAPI::setBlendFuncForTarget(const size_t target, const BlendFunc functionSrc, const BlendFunc functionDst) {
+        glBlendFunci(static_cast<GLuint>(target), convertBlendFuncToGL(functionSrc), convertBlendFuncToGL(functionDst));
+    }
+
+    void GLRendererAPI::setClipControl(const ClipControlOrigin origin, const ClipControlDepth depth) {
+        glClipControl(convertClipControlOriginToGL(origin), convertClipControlDepthToGL(depth));
     }
 
     void GLRendererAPI::drawArrays(const DrawMode mode, const size_t verticesCount) {

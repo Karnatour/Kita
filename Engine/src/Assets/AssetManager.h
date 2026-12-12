@@ -112,20 +112,13 @@ namespace Kita {
 
         //region Getters
         template <std::derived_from<Asset> T>
-        T& getAsset(const std::filesystem::path& path) const {
-            // get unordered_map of correct type
-            const auto& bucket = getBucket<T>();
-            const auto it = m_stringPathToID.find(path.string());
-
+        T& getAsset(const AssetKey& key) const {
+            const auto it = m_stringPathToID.find(key.toString());
             if (it != m_stringPathToID.end()) {
                 return getAsset<T>(it->second);
             }
-
-            // return default if asset for key isn't found
-            KITA_ENGINE_ERROR("[AssetBuilder] Asset for key not found, returning default, path: {}", path.string());
-            auto defaultIt = bucket.find(DEFAULT_ASSET_ID);
-            KITA_ENGINE_ASSERT(defaultIt != bucket.end(), "[AssetBuilder] Default asset not found");
-            return static_cast<T&>(*defaultIt->second);
+            KITA_ENGINE_ERROR("[AssetBuilder] Asset for key not found, returning default, key: {}", key.toString());
+            return getAsset<T>(DEFAULT_ASSET_ID);
         }
 
         template <std::derived_from<Asset> T>

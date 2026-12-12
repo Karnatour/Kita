@@ -1,7 +1,5 @@
 #pragma once
 #include <array>
-#include <glm/glm.hpp>
-#include <Jolt/Jolt.h>
 #include <Jolt/Core/Reference.h>
 #include <Jolt/Physics/Body/BodyID.h>
 
@@ -24,14 +22,16 @@ namespace Kita {
         }
 
         int getOrder() override;
-        void update(Scene& scene) override;
-        void render(Scene& scene) override;
+        void update() override;
+        void render() override;
 
     private:
         //Player
         void initPlayerCharacterComponents();
         void preUpdatePlayerCharacter(const PreUpdateEvent& event);
+        void postUpdatePlayerCharacter(const PostUpdateEvent& event);
         void handlePlayerCharacterInput();
+        void updatePlayerCamera();
 
         //Vehicle
         void initVehicleComponents();
@@ -41,6 +41,7 @@ namespace Kita {
         std::pair<glm::vec3, glm::vec3> getWheelMinMaxPos(entt::entity wheelEnttID) const;
         void preUpdateVehicle(const PreUpdateEvent& event);
         void handleVehicleInput();
+        void updateVehicleCamera();
 
         void updateSimulationRange();
         void updateModelMatrices();

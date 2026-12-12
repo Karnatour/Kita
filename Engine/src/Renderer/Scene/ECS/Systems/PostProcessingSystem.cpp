@@ -9,10 +9,10 @@ namespace Kita {
         return Order::POST;
     }
 
-    void PostProcessingSystem::update([[maybe_unused]] Scene& scene) {
+    void PostProcessingSystem::update() {
     }
 
-    void PostProcessingSystem::render(Scene& scene) {
+    void PostProcessingSystem::render() {
         KITA_ENGINE_PROFILE("Post processing system render");
         const auto debugScope = DebugScope::createPtr();
         debugScope->scope("Post processing pass");
@@ -20,9 +20,6 @@ namespace Kita {
         auto& renderer = Engine::getEngine()->getRenderer();
         auto& assetManager = Engine::getEngine()->getAssetManager();
 
-        if (m_quadMeshAssetID == AssetManager::INVALID_ASSET_ID) {
-            m_quadMeshAssetID = assetManager.getOrCreateAsset<Mesh>(AssetKey{Geometry::getQuadKey()}, {}, Geometry::getQuadData()).id;
-        }
         if (m_shaderAssetID == AssetManager::INVALID_ASSET_ID) {
             m_shaderAssetID = assetManager.getOrCreateAsset<Shader>(AssetKey{"KitaPostProcessVertex.glsl", "KitaPostProcessFragment.glsl"}, {}, std::vector{Shader::vert(), Shader::frag()}).id;
         }
@@ -33,8 +30,8 @@ namespace Kita {
         renderer.clearBit({{ClearBit::COLOR}});
         auto& shader = assetManager.getAsset<Shader>(m_shaderAssetID);
         shader.bind();
-        shader.setUniformFloat("exposure", scene.contextGet<PostProcessingComponent>()->properties.exposure); //TOOD Move to UBO ?
-        renderer.renderMesh(assetManager.getAsset<Mesh>(m_quadMeshAssetID), shader, glm::mat4(1.0f), {{renderer.getMainFramebuffer().getColorTexture()}});
+        shader.setUniformFloat("exposure", m_scene.contextGet<PostProcessingComponent>()->properties.exposure); //TOOD Move to UBO ?
+        renderer.renderMesh(assetManager.getAsset<Mesh>(AssetKey{Geometry::getQuadKey()}), shader, glm::mat4(1.0f), {{renderer.getMainFramebuffer().getColorTexture(0)}});
         renderer.enableCapability(Capability::DEPTH_TEST);
 
         if (Engine::getEngine()->isEditor()) {

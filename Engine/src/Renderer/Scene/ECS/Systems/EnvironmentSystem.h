@@ -14,8 +14,8 @@ namespace Kita {
         }
 
         int getOrder() override;
-        void update(Scene& scene) override;
-        void render(Scene& scene) override;
+        void update() override;
+        void render() override;
 
     private:
         void onViewportResized(const ViewportResized& event);
@@ -35,7 +35,6 @@ namespace Kita {
         std::unique_ptr<FrameBuffer> m_environmentalFBO;
 
 
-        AssetManager::AssetID m_quadMeshAssetID = AssetManager::INVALID_ASSET_ID;
         AssetManager::AssetID m_shaderAssetID = AssetManager::INVALID_ASSET_ID;
     };
 } // Kita

@@ -3,22 +3,60 @@
 #include "System.h"
 #include "../Entity.h"
 #include "../../../../Assets/AssetManager.h"
-#include "../../../Buffers/UniformBuffer.h"
+#include "../Components/Components.h"
+#include "../../../../Core/Engine.h"
+#include "../../../../Events/RendererEvents.h"
 
 namespace Kita {
-    struct MaterialComponent;
-
     class KITAENGINE_API GeometrySystem : public System {
     public:
-        explicit GeometrySystem(Scene& scene)
-            : System(scene) {
+        explicit GeometrySystem(Scene& scene) :
+            System(scene) {
         }
 
         int getOrder() override;
-        void update(Scene& scene) override;
-        void render(Scene& scene) override;
+        void update() override;
+        void render() override;
 
     private:
-        std::array<Texture*, 9> fetchTextures(const AssetManager& assetManager, const MaterialComponent& materialCmp, Scene& scene);
+        void onViewportResized(const ViewportResized& event);
+
+        template <typename RenderLayer>
+            requires std::same_as<RenderLayer, RenderInOpaqueLayer> || std::same_as<RenderLayer, RenderInCutoutLayer> || std::same_as<RenderLayer, RenderInTransparentLayer>
+        // ReSharper disable once CppMemberFunctionMayBeConst
+        void renderLayer(const std::vector<entt::entity>& children, const glm::mat4& worldModel) {
+            const auto& assetManager = Engine::getEngine()->getAssetManager();
+            auto& renderer = Engine::getEngine()->getRenderer();
+
+            for (const auto child : children) {
+                if (Entity childEntity(&m_scene, child); childEntity.hasAllComponents<MeshComponent, MaterialComponent, RenderLayer>()) {
+                    Mesh& mesh = assetManager.getAsset<Mesh>(childEntity.getComponent<MeshComponent>().meshID);
+
+                    auto material = childEntity.getComponent<MaterialComponent>();
+                    Shader& shader = assetManager.getAsset<Shader>(material.shaderID);
+
+                    shader.bind();
+                    if constexpr (std::same_as<RenderLayer, RenderInTransparentLayer>) {
+                        shader.setUniformVec4("baseColorFactor", material.baseColorFactor);
+                    }
+                    shader.setUniformFloat("iblIntensity", m_scene.contextGet<SceneSettingsComponent>()->properties.iblIntensity); //TODO Move to UBO ?
+
+                    renderer.renderMesh(mesh, shader, worldModel, fetchTextures(assetManager, material));
+                }
+            }
+        }
+
+        void renderOpaque();
+        void renderCutout();
+        void renderTransparent();
+        void renderComposite();
+
+        std::array<Texture*, 9> fetchTextures(const AssetManager& assetManager, const MaterialComponent& materialCmp) const;
+
+        Texture* m_skyboxTexture = nullptr;
+        Texture* m_directionalShadowTexture = nullptr;
+
+        std::unique_ptr<FrameBuffer> m_transparentFBO;
+        AssetManager::AssetID m_compositeShaderAssetID = AssetManager::INVALID_ASSET_ID;
     };
 } // Kita

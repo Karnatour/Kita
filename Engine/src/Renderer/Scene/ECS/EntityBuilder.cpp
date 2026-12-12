@@ -22,7 +22,7 @@ namespace Kita {
         return lightEntity;
     }
 
-    Entity EntityBuilder::createPlayerCharacter(Scene& scene, const std::optional<std::string>& name, const glm::vec3 position) {
+    Entity EntityBuilder::createPlayerCharacter(Scene& scene, const std::optional<std::string>& name, const glm::vec3& position) {
         auto playerEntity = scene.createEntity();
         playerEntity.addComponent<PlayerCharacterComponent>(PlayerCharacterComponent{.properties = {.position = position}});
         playerEntity.addComponent<CameraComponent>(CameraComponent{.properties = {.position = position, .ignorePosition = true}});
@@ -31,11 +31,11 @@ namespace Kita {
         return playerEntity;
     }
 
-    Entity EntityBuilder::createVehicle(Scene& scene, const std::string& path, const glm::vec3 position) {
+    Entity EntityBuilder::createVehicle(Scene& scene, const std::string& path, const glm::vec3& position, const bool fourWheelDrive) {
         auto carEntity = scene.createEntity();
         carEntity = AssetImporter::importModel(path, scene, true).value();
-        carEntity.addComponent<VehicleComponent>(VehicleComponent{.properties = {.position = position, .fourWheelDrive = true}});
-        carEntity.addComponent<CameraComponent>(CameraComponent{.properties = {.position = position, .ignorePosition = true, .ignoreEulerAnglesUpdate = true    }});
+        carEntity.addComponent<VehicleComponent>(VehicleComponent{.properties = {.position = position, .fourWheelDrive = fourWheelDrive}});
+        carEntity.addComponent<CameraComponent>(CameraComponent{.properties = {.position = position, .ignorePosition = true, .ignoreEulerAnglesUpdate = true}});
         carEntity.addComponent<PhysicsComponent>();
 
         // ReSharper disable once CppTooWideScope
@@ -100,7 +100,7 @@ namespace Kita {
     Entity EntityBuilder::createChildRenderEntity(Scene& scene, const AssetManager::AssetID meshAssetID, const AssetManager::AssetID shaderAssetID, const AssetManager::AssetID albedoTextureAssetID) {
         auto childEntity = scene.createEntity();
         childEntity.addComponent<MeshComponent>(MeshComponent{.meshID = meshAssetID});
-        childEntity.addComponent<MaterialComponent>(MaterialComponent{.shaderID = shaderAssetID,.albedoTextureID = albedoTextureAssetID});
+        childEntity.addComponent<MaterialComponent>(MaterialComponent{.shaderID = shaderAssetID, .albedoTextureID = albedoTextureAssetID});
         return childEntity;
     }
 

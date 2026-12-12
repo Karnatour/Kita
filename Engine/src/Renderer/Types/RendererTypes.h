@@ -19,11 +19,9 @@ namespace Kita {
         ALWAYS
     };
 
-    enum class BufferType {
+    enum class BuffType {
         COLOR,
-        DEPTH,
-        STENCIL,
-        DEPTH_STENCIL
+        DEPTH
     };
 
     enum class ClearBit {
@@ -63,5 +61,15 @@ namespace Kita {
 
     enum class Extension {
         SHADER_VIEWPORT_LAYER_ARRAY
+    };
+
+    enum class ClipControlOrigin {
+        LOWER_LEFT,
+        UPPER_LEFT
+    };
+
+    enum class ClipControlDepth {
+        NEGATIVE_ONE_TO_ONE,
+        ZERO_TO_ONE
     };
 }

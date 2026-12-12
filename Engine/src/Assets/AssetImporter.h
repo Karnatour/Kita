@@ -6,10 +6,9 @@
 #include "Texture.h"
 #include "../Core/DllTemplate.h"
 #include "../Renderer/Scene/ECS/Entity.h"
+#include "../Renderer/Scene/ECS/Components/Components.h"
 
 namespace Kita {
-    struct MaterialComponent;
-
     class KITAENGINE_API AssetImporter {
     public:
         enum class ImportError {
@@ -32,6 +31,7 @@ namespace Kita {
         static std::vector<MaterialComponent> importMaterials(const aiScene* aiScene, const std::filesystem::path& path);
         static void processNode(const aiScene* aiScene, const aiNode* aiNode, Scene& scene, Entity parentEntity, const std::vector<MaterialComponent>& materials, const aiMatrix4x4& parentTransform, const std::filesystem::path& path);
         static void addMaterialComponent(Entity entity, const aiMesh* aiMesh, const std::vector<MaterialComponent>& materials);
+        static void addRenderLayer(Entity entity, const aiMesh* aiMesh, const std::vector<MaterialComponent>& materials);
         static glm::mat4 convertAiModelMatrixToGLM(const aiMatrix4x4& aiMatrix);
         static Entity processMesh(const ::aiMesh* aiMesh, unsigned int meshIndex, Scene& scene, const std::vector<MaterialComponent>& materials, const std::filesystem::path& path);
         static std::vector<std::byte> importVertex(const aiMesh& aiMesh, unsigned int index);

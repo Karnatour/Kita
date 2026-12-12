@@ -6,19 +6,19 @@ namespace Kita {
     AABB::AABB() : m_min(glm::vec3(-std::numeric_limits<float>::infinity())), m_max(std::numeric_limits<float>::infinity()) {
     }
 
-    AABB::AABB(const glm::vec3 min, const glm::vec3 max) : m_min(min), m_max(max) {
+    AABB::AABB(const glm::vec3& min, const glm::vec3& max) : m_min(min), m_max(max) {
     }
 
-    void AABB::setPos(const glm::vec3 min, const glm::vec3 max) {
+    void AABB::setPos(const glm::vec3& min, const glm::vec3& max) {
         m_min = min;
         m_max = max;
     }
 
-    void AABB::setMin(const glm::vec3 min) {
+    void AABB::setMin(const glm::vec3& min) {
         m_min = min;
     }
 
-    void AABB::setMax(const glm::vec3 max) {
+    void AABB::setMax(const glm::vec3& max) {
         m_max = max;
     }
 
@@ -34,7 +34,7 @@ namespace Kita {
         return (m_min + m_max) * 0.5f;
     }
 
-    float AABB::getDistanceSq(const glm::vec3 point) const {
+    float AABB::getDistanceSq(const glm::vec3& point) const {
         const glm::vec3 closest = glm::clamp(point, m_min, m_max);
         const glm::vec3 delta = point - closest;
 

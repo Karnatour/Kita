@@ -1,5 +1,4 @@
 #include "TransformationUtil.h"
-#define GLM_ENABLE_EXPERIMENTAL
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/gtx/matrix_decompose.hpp>
 
@@ -8,31 +7,31 @@
 #include "../Scene/ECS/Components/Components.h"
 
 namespace Kita {
-    glm::mat4 TransformationUtil::translate(const glm::mat4& matrix, const glm::vec3 move) {
+    glm::mat4 TransformationUtil::translate(const glm::mat4& matrix, const glm::vec3& move) {
         return glm::translate(matrix, move);
     }
 
-    glm::mat4 TransformationUtil::translateWorld(const glm::mat4& matrix, const glm::vec3 move) {
+    glm::mat4 TransformationUtil::translateWorld(const glm::mat4& matrix, const glm::vec3& move) {
         return glm::translate(glm::mat4(1.0f), move) * matrix;
     }
 
-    glm::mat4 TransformationUtil::rotate(const glm::mat4& matrix, const float angleDegree, const glm::vec3 rotate) {
+    glm::mat4 TransformationUtil::rotate(const glm::mat4& matrix, const float angleDegree, const glm::vec3& rotate) {
         return glm::rotate(matrix, glm::radians(angleDegree), rotate);
     }
 
-    glm::mat4 TransformationUtil::rotateWorld(const glm::mat4& matrix, const float angleDegree, const glm::vec3 rotate) {
+    glm::mat4 TransformationUtil::rotateWorld(const glm::mat4& matrix, const float angleDegree, const glm::vec3& rotate) {
         return glm::rotate(glm::mat4(1.0f), glm::radians(angleDegree), rotate) * matrix;
     }
 
-    glm::mat4 TransformationUtil::scaleWorld(const glm::mat4& matrix, const glm::vec3 scale) {
+    glm::mat4 TransformationUtil::scaleWorld(const glm::mat4& matrix, const glm::vec3& scale) {
         return glm::scale(glm::mat4(1.0f), scale) * matrix;
     }
 
-    glm::mat4 TransformationUtil::scale(const glm::mat4& matrix, const glm::vec3 scale) {
+    glm::mat4 TransformationUtil::scale(const glm::mat4& matrix, const glm::vec3& scale) {
         return glm::scale(matrix, scale);
     }
 
-    glm::mat4 TransformationUtil::setPosition(const glm::mat4& matrix, const glm::vec3 position) {
+    glm::mat4 TransformationUtil::setPosition(const glm::mat4& matrix, const glm::vec3& position) {
         glm::mat4 result = matrix;
         result[3] = glm::vec4(position, 1.0f);
         return result;
@@ -61,7 +60,7 @@ namespace Kita {
         return result;
     }
 
-    void TransformationUtil::setWorldPosition(const Entity entity, const glm::vec3 position) {
+    void TransformationUtil::setWorldPosition(const Entity entity, const glm::vec3& position) {
         auto& [localModel, worldModel] = entity.getComponent<TransformationComponent>();
         worldModel[3] = glm::vec4(position, 1.0f);
 

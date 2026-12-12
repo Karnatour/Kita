@@ -17,7 +17,7 @@ namespace Kita {
         for (unsigned int x = 0; x < 2; ++x) {
             for (unsigned int y = 0; y < 2; ++y) {
                 for (unsigned int z = 0; z < 2; ++z) {
-                    const glm::vec4 pt = inv * glm::vec4(2.0f * x - 1.0f, 2.0f * y - 1.0f, 2.0f * z - 1.0f, 1.0f);
+                    const glm::vec4 pt = inv * glm::vec4(2.0f * x - 1.0f, 2.0f * y - 1.0f, static_cast<float>(z), 1.0f);
                     frustumCorners.emplace_back(pt / pt.w);
                 }
             }
@@ -28,7 +28,7 @@ namespace Kita {
 
     LightSpaceResult LightUtil::getLightSpaceMatrix(const CameraProperties& properties, const float zNear, const float zFar, const glm::vec3& lightDirection, const std::pair<int, int> viewportResolution,
                                                     const std::pair<int, int> shadowMapResolution) {
-        const glm::mat4 projection = glm::perspective(glm::radians(properties.fov), static_cast<float>(viewportResolution.first) / static_cast<float>(viewportResolution.second), zNear, zFar);
+        const glm::mat4 projection = glm::perspectiveRH_ZO(glm::radians(properties.fov), static_cast<float>(viewportResolution.first) / static_cast<float>(viewportResolution.second), zNear, zFar);
         const std::vector<glm::vec4> corners = getFrustumPoints(CameraUtil::getViewMatrix(properties), projection);
 
         auto center = glm::vec3(0.0f);
@@ -62,7 +62,7 @@ namespace Kita {
         const glm::mat4 lightView = glm::lookAtLH(eye, center, glm::vec3(0.0f, 1.0f, 0.0f));
 
         constexpr float zMult = 6.0f; //TODO Config
-        const glm::mat4 lightProjection = glm::orthoLH(-radius, radius, -radius, radius, -radius * zMult, radius * zMult);
+        const glm::mat4 lightProjection = glm::orthoLH(-radius, radius, -radius, radius, radius * zMult, -radius * zMult);
 
         return LightSpaceResult({.matrix = lightProjection * lightView, .radius = radius, .depthPerUnit = 1.0f / (2.0f * zMult * radius)});
     }

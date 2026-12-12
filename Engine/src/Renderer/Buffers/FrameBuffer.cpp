@@ -25,8 +25,11 @@ namespace Kita {
         return m_resolution;
     }
 
-    Texture* FrameBuffer::getColorTexture() const {
-        return m_colorTexture.get();
+    Texture* FrameBuffer::getColorTexture(const size_t index) const {
+        if (index < m_colorTextures.size()) {
+            return m_colorTextures[index].get();
+        }
+        return nullptr;
     }
 
     Texture* FrameBuffer::getDepthTexture() const {

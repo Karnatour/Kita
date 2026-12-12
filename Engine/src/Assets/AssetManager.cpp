@@ -10,6 +10,8 @@ namespace Kita {
         getOrCreateAsset<Shader>(AssetKey{DEFAULT_VERTEX, DEFAULT_FRAGMENT}, {.replace = true, .setAsDefault = true},
                                  std::vector{Shader::vert(), Shader::frag({Shader::define("MAX_CASCADES", std::to_string(DirectionalShadowProperties::MAX_CASCADES))})});
         getOrCreateAsset<Mesh>(AssetKey{Geometry::getTriangleKey()}, {.replace = true, .setAsDefault = true}, Geometry::getTriangleData());
+        getOrCreateAsset<Mesh>(AssetKey{Geometry::getQuadKey()}, {}, Geometry::getQuadData());
+        getOrCreateAsset<Mesh>(AssetKey{Geometry::getCubeKey()}, {}, Geometry::getCubeData());
     }
 
     std::optional<AssetManager::AssetID> AssetManager::getAssetID(const AssetOptions options, const std::string& pathString) {

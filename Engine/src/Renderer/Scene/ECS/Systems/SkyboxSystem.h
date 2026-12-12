@@ -13,8 +13,8 @@ namespace Kita {
         }
 
         int getOrder() override;
-        void update(Scene& scene) override;
-        void render(Scene& scene) override;
+        void update() override;
+        void render() override;
 
     private:
         static constexpr std::pair<int,int> CUBEMAP_FACE_RES = std::make_pair(2048,2048);
@@ -25,7 +25,6 @@ namespace Kita {
 
         std::unique_ptr<FrameBuffer> m_cubemapCaptureFBO;
         AssetManager::AssetID m_skyboxTextureID = AssetManager::INVALID_ASSET_ID;
-        AssetManager::AssetID m_skyboxMeshID = AssetManager::INVALID_ASSET_ID;
         AssetManager::AssetID m_skyboxBuilderShaderID = AssetManager::INVALID_ASSET_ID;
         AssetManager::AssetID m_skyboxRenderShaderID = AssetManager::INVALID_ASSET_ID;
         AssetManager::AssetID m_skyboxBuilderIrradianceShaderID = AssetManager::INVALID_ASSET_ID;

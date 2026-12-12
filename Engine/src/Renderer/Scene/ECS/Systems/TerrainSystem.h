@@ -26,8 +26,8 @@ namespace Kita {
         TerrainSystem& operator=(TerrainSystem&&) noexcept = delete;
 
         int getOrder() override;
-        void update(Scene& scene) override;
-        void render(Scene& scene) override;
+        void update() override;
+        void render() override;
 
         void setRenderDistance(int renderDistance);
         int getRenderDistance() const;
@@ -53,7 +53,7 @@ namespace Kita {
         void updateAllChunks();
         void updateChunkState(Chunk& chunk);
 
-        int m_renderDistance = 4096;
+        int m_renderDistance = 256;
         // Used for physics simulation currently
         int m_simulationDistance = 16;
 

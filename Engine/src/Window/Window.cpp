@@ -82,7 +82,7 @@ namespace Kita {
     }
 
     void Window::updateFrameBufferResolution(const FrameBufferResized& event) {
-        Engine::getEngine()->getWindow().m_frameBufferResolution = event.getSize();
+        Engine::getEngine()->getWindow().m_frameBufferResolution = event.getResolution();
     }
 
     void Window::setErrorCallbackFun() {
@@ -181,6 +181,7 @@ namespace Kita {
 
     void Window::setTitle(const std::string& title) {
         m_title = title;
+        glfwSetWindowTitle(m_window, m_title.c_str());
     }
 
     void Window::setWindowCallbacks() {

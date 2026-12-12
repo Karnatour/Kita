@@ -21,14 +21,12 @@ namespace Kita {
         addSystem<SkyboxSystem>();
         addSystem<PostProcessingSystem>();
         addSystem<TerrainSystem>();
-        //addSystem<EnvironmentSystem>();
+        addSystem<EnvironmentSystem>();
 
         m_camera = EntityBuilder::createActiveCamera(*this).getEnttEntityID();
-        Entity skybox = createEntity();
-        skybox.addComponent<SkyboxComponent>(SkyboxComponent{
-            .skyboxID = Engine::getEngine()->getAssetManager().getOrCreateAsset<Texture>(AssetKey{"DefaultSkybox.hdr"}, {}, Texture::TextureType::SKYBOX, std::nullopt).id
-        });
 
+        contextAdd<SkyboxComponent>();
+        contextGet<SkyboxComponent>()->skyboxID = Engine::getEngine()->getAssetManager().getOrCreateAsset<Texture>(AssetKey{"DefaultSkybox.hdr"}, {}, Texture::TextureType::SKYBOX).id;
         contextAdd<PostProcessingComponent>();
         contextAdd<SceneSettingsComponent>();
         contextAdd<EnvironmentComponent>();
@@ -37,7 +35,7 @@ namespace Kita {
     void Scene::update() {
         KITA_ENGINE_PROFILE("Scene update");
         for (const auto& system : m_systems) {
-            system->update(*this);
+            system->update();
         }
     }
 
@@ -49,7 +47,7 @@ namespace Kita {
         });
 
         for (const auto& system : m_systems) {
-            system->render(*this);
+            system->render();
         }
     }
 

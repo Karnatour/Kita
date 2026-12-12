@@ -4,7 +4,7 @@
 
 namespace Kita {
     ChunkData::ChunkData(const ChunkPos& chunkPos, std::vector<std::byte> vertices, std::array<float, HEIGHTMAP_SIZE> heightmap, std::optional<JPH::BodyCreationSettings> bodyCreationSettings, const std::pair<float, float> minMaxY)
-        : m_chunkPos(chunkPos), m_vertices(std::move(vertices)), m_heightmap(std::move(heightmap)), m_bodySettings(std::move(bodyCreationSettings)), m_minMaxY(minMaxY) {
+        : m_chunkPos(chunkPos), m_vertices(std::move(vertices)), m_heightmap(std::move(heightmap)), m_minMaxY(minMaxY), m_bodySettings(std::move(bodyCreationSettings)) {
     }
 
     ChunkPos ChunkData::getChunkPos() const {

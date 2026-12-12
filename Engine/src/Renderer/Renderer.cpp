@@ -13,15 +13,19 @@ namespace Kita {
         m_rendererAPI->init();
 
         EventManager::listenToEvent<FrameBufferResized>([this](const FrameBufferResized& event) { onFrameBufferResize(event); });
-        m_mainFramebuffer = FrameBuffer::createPtr(
-            m_viewport,
-            {{.bufferType = BufferType::COLOR, .attachmentType = FrameBuffer::AttachType::TEXTURE}, {.bufferType = BufferType::DEPTH_STENCIL, .attachmentType = FrameBuffer::AttachType::TEXTURE}},
-            true, 1);
 
-        m_outputFramebuffer = FrameBuffer::createPtr(m_viewport, {{.bufferType = BufferType::COLOR, .attachmentType = FrameBuffer::AttachType::TEXTURE}}, true, 1);
+        setClipControl(ClipControlOrigin::LOWER_LEFT, ClipControlDepth::ZERO_TO_ONE);
+
+        enableCapability(Capability::DEPTH_TEST);
+        setDepthFunc(DepthFunction::GREATER);
+        setDepthClear(0.0f);
 
         enableCapability(Capability::CULL_FACE);
         setCullMode(CullMode::BACK);
+
+        m_mainFramebuffer = FrameBuffer::createPtr(m_viewport, {{.bufT = BuffType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE}, {.bufT = BuffType::DEPTH, .attT = FrameBuffer::AttachType::TEXTURE}}, true, 1);
+
+        m_outputFramebuffer = FrameBuffer::createPtr(m_viewport, {{.bufT = BuffType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE}}, true, 1);
     }
 
     RenderingAPI Renderer::getAPI() {
@@ -85,6 +89,11 @@ namespace Kita {
         shader.setUniformUnsignedInt("textureState", static_cast<uint32_t>(m_textureFlags));
     }
 
+    void Renderer::resetTextureState(Shader& shader) {
+        m_textureFlags = Texture::TextureFlags::NONE;
+        shader.setUniformUnsignedInt("textureState", static_cast<uint32_t>(m_textureFlags));
+    }
+
     void Renderer::clearColor(const float red, const float green, const float blue, const float alpha) {
         m_rendererAPI->clearColor(red, green, blue, alpha);
     }
@@ -101,11 +110,11 @@ namespace Kita {
         m_rendererAPI->disableCapability(capability);
     }
 
-    void Renderer::enableBufferWrite(const BufferType bufferType) {
+    void Renderer::enableBufferWrite(const BuffType bufferType) {
         m_rendererAPI->enableBufferWrite(bufferType);
     }
 
-    void Renderer::disableBufferWrite(const BufferType bufferType) {
+    void Renderer::disableBufferWrite(const BuffType bufferType) {
         m_rendererAPI->disableBufferWrite(bufferType);
     }
 
@@ -119,6 +128,18 @@ namespace Kita {
 
     void Renderer::setBlendFunc(const BlendFunc functionSrc, const BlendFunc functionDst) {
         m_rendererAPI->setBlendFunc(functionSrc, functionDst);
+    }
+
+    void Renderer::setBlendFuncForTarget(const size_t target, const BlendFunc functionSrc, const BlendFunc functionDst) {
+        m_rendererAPI->setBlendFuncForTarget(target, functionSrc, functionDst);
+    }
+
+    void Renderer::setDepthClear(const double value) {
+        m_rendererAPI->setDepthClear(value);
+    }
+
+    void Renderer::setClipControl(const ClipControlOrigin origin, const ClipControlDepth depth) {
+        m_rendererAPI->setClipControl(origin, depth);
     }
 
     FrameBuffer& Renderer::getOutputFramebuffer() const {
@@ -186,6 +207,14 @@ namespace Kita {
                     texture->bind(11);
                     m_textureFlags |= Texture::TextureFlags::OPACITY;
                     break;
+                case Texture::TextureType::ACCUMULATION:
+                    texture->bind(12);
+                    m_textureFlags |= Texture::TextureFlags::ACCUMULATION;
+                    break;
+                case Texture::TextureType::REVEALAGE:
+                    texture->bind(13);
+                    m_textureFlags |= Texture::TextureFlags::REVEALAGE;
+                    break;
                 default:
                     KITA_ENGINE_WARN("Texture: {}, type is NONE or Unknown, unable to bind into shader", texture->getPaths().front().string());
                     break;
@@ -193,20 +222,12 @@ namespace Kita {
         }
     }
 
-    void Renderer::resetTextureState(Shader& shader) {
-        KITA_ENGINE_PROFILE("Reset texture state");
-
-        // ambientOcclusion | displacement | depthArray | normal | skybox | stencil | depth | color | cubemap | metallic roughness | albedo
-        m_textureFlags = Texture::TextureFlags::NONE;
-        shader.setUniformUnsignedInt("textureState", static_cast<uint32_t>(m_textureFlags));
-    }
-
     void Renderer::onFrameBufferResize(const FrameBufferResized& event) {
-        m_mainFramebuffer->resize(event.getSize());
-        m_outputFramebuffer->resize(event.getSize());
-        setViewport(event.getSize(), true);
+        m_mainFramebuffer->resize(event.getResolution());
+        m_outputFramebuffer->resize(event.getResolution());
+        setViewport(event.getResolution(), true);
 
-        ViewportResized viewportResizedEvent;
+        ViewportResized viewportResizedEvent = ViewportResized(event.getResolution());
         EventManager::triggerEvent(viewportResizedEvent);
     }
 } // Kita

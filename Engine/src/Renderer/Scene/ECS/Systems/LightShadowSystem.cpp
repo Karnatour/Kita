@@ -12,20 +12,20 @@ namespace Kita {
         return Order::LIGHTSHADOW;
     }
 
-    void LightShadowSystem::update([[maybe_unused]] Scene& scene) {
+    void LightShadowSystem::update() {
     }
 
-    void LightShadowSystem::render(Scene& scene) {
+    void LightShadowSystem::render() {
         KITA_ENGINE_PROFILE("LightShadow system render");
         const auto debugScope = DebugScope::createPtr();
         debugScope->scope("LightShadow pass");
 
         m_castsShadowsCount = 0;
-        createBuffersIfMissing(scene);
+        createBuffersIfMissing(m_scene);
         if (m_lightFBO != nullptr) {
-            uploadLightData(scene);
-            uploadDirectionalLightData(scene);
-            renderShadowPass(scene);
+            uploadLightData(m_scene);
+            uploadDirectionalLightData(m_scene);
+            renderShadowPass(m_scene);
         }
     }
 
@@ -48,11 +48,11 @@ namespace Kita {
         if (m_lightFBO == nullptr || m_cascadeCount != cascadeCount) {
             m_cascadeCount = cascadeCount;
 
-            m_lightFBO = FrameBuffer::createPtr(properties.resolution, {{.bufferType = BufferType::DEPTH, .attachmentType = FrameBuffer::AttachType::TEXTURE}}, true, m_cascadeCount);
+            m_lightFBO = FrameBuffer::createPtr(properties.resolution, {{.bufT = BuffType::DEPTH, .attT = FrameBuffer::AttachType::TEXTURE}}, true, m_cascadeCount);
 
             const std::string cascadeCountStr = std::to_string(DirectionalShadowUBOLayout::MAX_CASCADES);
             auto& assetManager = Engine::getEngine()->getAssetManager();
-            m_CSMShaderAssetID = assetManager.getOrCreateAsset<Shader>(AssetKey{"KitaCSMVertex.glsl", "KitaEmptyFragment.glsl"}, {}, std::vector{Shader::vert({Shader::define("MAX_CASCADES", cascadeCountStr)}), Shader::frag()}).id;
+            m_CSMShaderAssetID = assetManager.getOrCreateAsset<Shader>(AssetKey{"KitaCSMVertex.glsl", "KitaCSMFragment.glsl"}, {}, std::vector{Shader::vert({Shader::define("MAX_CASCADES", cascadeCountStr)}), Shader::frag()}).id;
         }
     }
 
@@ -80,7 +80,8 @@ namespace Kita {
             shader.setUniformInt("cascadeIndex", i);
             if (const TerrainSystem* terrainSystem = scene.getSystem<TerrainSystem>(); terrainSystem != nullptr) {
                 shader.setUniformMat4("model", glm::mat4(1.0f));
-                terrainSystem->getChunkRenderPool().render(glm::vec2(terrainSystem->getCameraChunkPos().getChunkPos().first, terrainSystem->getCameraChunkPos().getChunkPos().second), terrainSystem->getFrustum(), 400.0f); //TODO Move to variable
+                renderer.resetTextureState(shader);
+                terrainSystem->getChunkRenderPool().render(glm::vec2(terrainSystem->getCameraChunkPos().getChunkPos().first, terrainSystem->getCameraChunkPos().getChunkPos().second), terrainSystem->getFrustum(), 512.0f); //TODO Move to variable
             }
 
             // Set cull mode to front to reduce shadow artifacts (doesn't affect terrain so keep BACK for it)
@@ -90,7 +91,15 @@ namespace Kita {
                     if (Entity childEntity(&scene, child); childEntity.hasAllComponents<MeshComponent, MaterialComponent>()) {
                         Mesh& mesh = assetManager.getAsset<Mesh>(childEntity.getComponent<MeshComponent>().meshID);
 
-                        renderer.renderMesh(mesh, shader, transformation.worldModel, {}, true);
+                        //TODO separate pass for cutout
+                        std::array<Texture*, 1> textures = {};
+                        const auto opacityTextureID = childEntity.getComponent<MaterialComponent>().opacityTextureID;
+                        if (opacityTextureID != AssetManager::INVALID_ASSET_ID) {
+                            renderer.disableCapability(Capability::CULL_FACE);
+                            textures[0] = &assetManager.getAsset<Texture>(opacityTextureID);
+                        }
+                        renderer.renderMesh(mesh, shader, transformation.worldModel, textures);
+                        renderer.enableCapability(Capability::CULL_FACE);
                     }
                 }
             }

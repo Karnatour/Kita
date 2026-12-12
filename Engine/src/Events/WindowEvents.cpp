@@ -25,7 +25,7 @@ namespace Kita {
     FrameBufferResized::FrameBufferResized(const int width,const  int height) : m_width(width), m_height(height) {
     }
 
-    std::pair<int, int> FrameBufferResized::getSize() const {
+    std::pair<int, int> FrameBufferResized::getResolution() const {
         return std::make_pair(m_width,m_height);
     }
 } // Kita

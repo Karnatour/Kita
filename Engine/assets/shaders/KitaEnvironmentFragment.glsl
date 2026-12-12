@@ -56,18 +56,18 @@ void main()
     float depth = texture(depthTex, texCoord).r;
 
     // CameraToFragment conversion
-    vec4 ndc = vec4(texCoord * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+    vec4 ndc = vec4(texCoord * 2.0 - 1.0, depth, 1.0);
     vec4 offset = invViewProj * ndc;
-    vec3 toFragment = offset.xyz / offset.w;
 
     float amount;
 
-    if (depth >= 0.99999) {
+    if (depth <= 0.0) {
         // sky: no distance, use view direction instead
-        vec3 dir = normalize(toFragment);
+        vec3 dir = normalize(offset.xyz);
         amount = 1.0 - smoothstep(HORIZON_START, HORIZON_END, dir.y);
     }
     else {
+        vec3 toFragment = offset.xyz / offset.w;
         float dist = length(toFragment);
         amount = computeFogAmount(dist);
     }

@@ -16,6 +16,8 @@ namespace Kita {
     }
 
     glm::mat4 CubemapUtil::getCubemapCaptureProjection() {
-        return glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, 10.0f);
+        constexpr float zNear = 0.1f;
+        constexpr float zFar = 10.0f;
+        return glm::perspective(glm::radians(90.0f), 1.0f, zFar, zNear);
     }
 } // Kita

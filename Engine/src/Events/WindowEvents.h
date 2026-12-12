@@ -35,7 +35,7 @@ namespace Kita {
     class KITAENGINE_API FrameBufferResized final : public Event {
     public:
         FrameBufferResized(int width, int height);
-        std::pair<int, int> getSize() const;
+        std::pair<int, int> getResolution() const;
 
     private:
         int m_width, m_height;

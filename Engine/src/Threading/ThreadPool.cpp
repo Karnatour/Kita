@@ -7,10 +7,7 @@ namespace Kita {
     }
 
     ThreadPool::ThreadPool() {
-        int threadCount = static_cast<int>(std::thread::hardware_concurrency()) - 1;
-        if (threadCount <= 0) {
-            threadCount = 1;
-        }
+        int threadCount = static_cast<int>(std::max(1u, std::thread::hardware_concurrency() / 2 - 1)); // hwCount / 2 - 1, since we need threads for our Jolt also
 
         m_workers.reserve(threadCount);
         for (int i = 0; i < threadCount; ++i) {

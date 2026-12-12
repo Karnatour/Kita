@@ -1,23 +1,23 @@
 #include "PhysicsUtil.h"
 
 namespace Kita {
-    JPH::Float3 PhysicsUtil::GLMToJPHFloat3(glm::vec3 vec) {
+    JPH::Float3 PhysicsUtil::GLMToJPHFloat3(const glm::vec3& vec) {
         return {vec.x, vec.y, vec.z};
     }
 
-    JPH::RVec3 PhysicsUtil::GLMToJPHRVec3(glm::vec3 vec) {
+    JPH::RVec3 PhysicsUtil::GLMToJPHRVec3(const glm::vec3& vec) {
         return {vec.x, vec.y, vec.z};
     }
 
-    JPH::Vec3 PhysicsUtil::GLMToJPHVec3(const glm::vec3 vec) {
+    JPH::Vec3 PhysicsUtil::GLMToJPHVec3(const glm::vec3& vec) {
         return {vec.x, vec.y, vec.z};
     }
 
-    JPH::Quat PhysicsUtil::GLMToJPHQuat(glm::quat quat) {
+    JPH::Quat PhysicsUtil::GLMToJPHQuat(const glm::quat& quat) {
         return {quat.x, quat.y, quat.z, quat.w};
     }
 
-    glm::vec4 PhysicsUtil::JPHToGLMVec4(const JPH::Vec4 vec) {
+    glm::vec4 PhysicsUtil::JPHToGLMVec4(const JPH::Vec4& vec) {
         return {vec.GetX(), vec.GetY(), vec.GetZ(), vec.GetW()};
     }
 

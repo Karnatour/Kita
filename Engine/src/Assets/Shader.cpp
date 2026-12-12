@@ -35,12 +35,21 @@ namespace Kita {
             setUniformInt("displacementTex", 9);
             setUniformInt("ambientOcclusionTex", 10);
             setUniformInt("opacityTex", 11);
+            setUniformInt("accumTex", 12);
+            setUniformInt("revealTex", 13);
             m_textureUniformsSet = true;
         }
     }
 
     std::span<const Shader::ShaderInfo> Shader::getShadersInfo() const {
         return m_shaderInfos;
+    }
+
+    std::string Shader::getPathsCombined() const {
+        return m_shaderInfos
+            | std::views::transform([](const ShaderInfo& i) { return i.path.string(); })
+            | std::views::join_with(' ')
+            | std::ranges::to<std::string>();
     }
 
     std::expected<void, Shader::ShaderError> Shader::replaceDefines(std::string& shaderSource, const std::vector<ShaderDefine>& defines, const std::string& shaderPath) {

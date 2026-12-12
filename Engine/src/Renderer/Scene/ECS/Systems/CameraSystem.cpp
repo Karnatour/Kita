@@ -11,8 +11,8 @@ namespace Kita {
         return Order::CAMERA;
     }
 
-    void CameraSystem::update(Scene& scene) {
-        for (auto [entity,camera] : scene.view<CameraComponent, ActiveCamera>().each()) {
+    void CameraSystem::update() {
+        for (auto [entity,camera] : m_scene.view<CameraComponent, ActiveCamera>().each()) {
             CameraProperties& properties = camera.properties;
 
             if (!properties.ignorePosition) {
@@ -25,7 +25,7 @@ namespace Kita {
         }
     }
 
-    void CameraSystem::render(Scene& scene) {
+    void CameraSystem::render() {
         KITA_ENGINE_PROFILE("Camera system render");
         const auto debugScope = DebugScope::createPtr();
         debugScope->scope("Camera pass");
@@ -35,7 +35,7 @@ namespace Kita {
             m_cameraUBO = UniformBuffer::createPtr(sizeof(CameraUBOLayout), &m_activeCameraData);
         }
 
-        auto entity = Entity(&scene, scene.view<CameraComponent, ActiveCamera>().front());
+        auto entity = Entity(&m_scene, m_scene.view<CameraComponent, ActiveCamera>().front());
         if (!entity) {
             return;
         }

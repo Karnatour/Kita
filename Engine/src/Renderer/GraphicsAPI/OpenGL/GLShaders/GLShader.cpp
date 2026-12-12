@@ -134,7 +134,7 @@ namespace Kita {
         glUniform1ui(getUniformLocation(location), value);
     }
 
-    void GLShader::setUniformVec2(const std::string_view location, const glm::vec2& value) {
+    void GLShader::setUniformVec2(const std::string_view location, glm::vec2 value) {
         KITA_ENGINE_PROFILE("Set uniform vec2");
         glUniform2fv(getUniformLocation(location), 1, &value[0]);
     }
@@ -172,6 +172,9 @@ namespace Kita {
             glLocation = it->second;
         } else {
             glLocation = glGetUniformLocation(m_program, std::string(location).c_str());
+            if (glLocation == -1) {
+                KITA_ENGINE_WARN("[GLShader] Location {}, was not found for shader {}", location, getPathsCombined());
+            }
             m_shaderLocations.try_emplace(std::string(location), glLocation);
         }
         return glLocation;

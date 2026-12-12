@@ -1,7 +1,4 @@
 #pragma once
-#include <array>
-#include <glm/glm.hpp>
-
 #include "../../Assets/Texture.h"
 #include "../Util/LightUtil.h"
 
@@ -19,10 +16,10 @@ namespace Kita {
 
         std::array<float, MAX_CASCADES> cascadeSplitDistances{};
         std::array<glm::mat4, MAX_CASCADES> lightSpaceMatrices{};
-        std::pair<int, int> resolution = std::make_pair(4096, 4096);
+        std::pair<int, int> resolution = std::make_pair(2048, 2048);
         Texture* texture = nullptr;
-        int cascadeCount = 4;
-        float shadowDistance = 1000.0f;
+        int cascadeCount = 8;
+        float shadowDistance = 512.0f;
         // lambda = 0 will be linear distance split
         // lambda = 1 will be logarithmic split
         float lambda = 1.0f;

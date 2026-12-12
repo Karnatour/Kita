@@ -15,7 +15,9 @@ namespace Kita {
     }
 
     void RendererAPI::init() {
+#ifdef KITA_ENGINE_DEBUG
         setupDebug();
+#endif
         if (!isExtensionSupported(Extension::SHADER_VIEWPORT_LAYER_ARRAY)) {
             KITA_ENGINE_ERROR("GL_ARB_shader_viewport_layer_array is not supported, the engine will exit");
             Engine::getEngine()->stop();

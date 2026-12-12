@@ -9,13 +9,14 @@ namespace Kita {
         void bind() override;
         void unbind() override;
         void attachCubemapFace(const Texture& cubemapTexture, int faceIndex) override;
-        void attachExternalTexture(BufferType bufferType, const Texture& texture) override;
+        void attachExternalTexture(BuffType bufferType, const Texture& texture) override;
         void resize(const std::pair<int, int>& newResolution) override;
+        void clear(BuffType type, size_t target, const glm::vec4& value) override;
 
     private:
         void createAndAttachAttachments();
-        void createAndAttachRenderBuffer(BufferType bufferType);
-        void createAndAttachTexture(BufferType bufferType, bool highPrecision);
+        void createAndAttachRenderBuffer(BuffType bufferType);
+        void createAndAttachTexture(BuffType bufferType, bool highPrecision, std::optional<Texture::TextureFormat> format, std::optional<Texture::TextureType> textureType);
         void destroyAttachments();
         void verifyBuild();
     };

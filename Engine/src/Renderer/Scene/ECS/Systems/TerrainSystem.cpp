@@ -12,10 +12,10 @@ namespace Kita {
         return Order::TERRAIN;
     }
 
-    void TerrainSystem::update(Scene& scene) {
+    void TerrainSystem::update() {
         KITA_ENGINE_PROFILE("Terrain system update");
 
-        Entity cameraEntity(&scene, scene.view<CameraComponent, ActiveCamera>().front());
+        const Entity cameraEntity(&m_scene, m_scene.view<CameraComponent, ActiveCamera>().front());
         const auto& cameraProperties = cameraEntity.getComponent<CameraComponent>().properties;
         const auto& position = cameraProperties.position;
 
@@ -45,7 +45,7 @@ namespace Kita {
             updateNodes(camXZ);
             updateAllChunks();
 
-            if (auto* environment = scene.contextGet<EnvironmentComponent>()) {
+            if (auto* environment = m_scene.contextGet<EnvironmentComponent>()) {
                 auto& [fogColor, fogStart, fogEnd, fogDensity, fogMode] = environment->properties.fogProperties;
                 fogEnd = static_cast<float>(m_renderDistance * ChunkData::CHUNK_SIZE);
                 fogStart = 0.9f * fogEnd;
@@ -56,7 +56,7 @@ namespace Kita {
         }
     }
 
-    void TerrainSystem::render(Scene& scene) {
+    void TerrainSystem::render() {
         KITA_ENGINE_PROFILE("Terrain system render");
         const auto debugScope = DebugScope::createPtr();
         debugScope->scope("Terrain pass");
@@ -69,18 +69,17 @@ namespace Kita {
             m_materialComponent.shaderID = assetManager.getOrCreateAsset<Shader>(AssetKey{"KitaTerrainVertex.glsl", "KitaTerrainFragment.glsl"}, {},
                                                                                  std::vector{Shader::vert(), Shader::frag({Shader::define("MAX_CASCADES", std::to_string(DirectionalShadowProperties::MAX_CASCADES))})}).id;
             m_materialComponent.albedoTextureID = assetManager.getOrCreateAsset<Texture>(AssetKey{"Ground047_2K-PNG/Ground047_2K-PNG_Color.png", "Rock023_2K-PNG/Rock023_2K-PNG_Color.png", "Snow008A_2K-PNG/Snow008A_2K-PNG_Color.png"}, {},
-                                                                                         Texture::TextureType::ALBEDO, std::nullopt).id;
+                                                                                         Texture::TextureType::ALBEDO).id;
             m_materialComponent.metallicRoughnessTextureID = assetManager.getOrCreateAsset<Texture>(
                 AssetKey{"Ground047_2K-PNG/Ground047_2K-PNG_Roughness.png", "Rock023_2K-PNG/Rock023_2K-PNG_Roughness.png", "Snow008A_2K-PNG/Snow008A_2K-PNG_Roughness.png"},
-                {}, Texture::TextureType::METALLIC_ROUGHNESS, std::nullopt).id;
+                {}, Texture::TextureType::METALLIC_ROUGHNESS).id;
             m_materialComponent.normalTextureID = assetManager.getOrCreateAsset<Texture>(AssetKey{"Ground047_2K-PNG/Ground047_2K-PNG_NormalGL.png", "Rock023_2K-PNG/Rock023_2K-PNG_NormalGL.png", "Snow008A_2K-PNG/Snow008A_2K-PNG_NormalGL.png"}, {},
-                                                                                         Texture::TextureType::NORMAL, std::nullopt).id;
+                                                                                         Texture::TextureType::NORMAL).id;
             m_materialComponent.displacementTextureID = assetManager.getOrCreateAsset<Texture>(
                 AssetKey{"Ground047_2K-PNG/Ground047_2K-PNG_Displacement.png", "Rock023_2K-PNG/Rock023_2K-PNG_Displacement.png", "Snow008A_2K-PNG/Snow008A_2K-PNG_Displacement.png"}, {},
-                Texture::TextureType::DISPLACEMENT, std::nullopt).id;
+                Texture::TextureType::DISPLACEMENT).id;
             m_materialComponent.ambientOcclusionTextureID = assetManager.getOrCreateAsset<Texture>(
-                AssetKey{"Ground047_2K-PNG/Ground047_2K-PNG_AmbientOcclusion.png", "Rock023_2K-PNG/Rock023_2K-PNG_AmbientOcclusion.png", "Snow008A_2K-PNG/Snow008A_2K-PNG_AmbientOcclusion.png"}, {}, Texture::TextureType::AMBIENT_OCCLUSION,
-                std::nullopt).id;
+                AssetKey{"Ground047_2K-PNG/Ground047_2K-PNG_AmbientOcclusion.png", "Rock023_2K-PNG/Rock023_2K-PNG_AmbientOcclusion.png", "Snow008A_2K-PNG/Snow008A_2K-PNG_AmbientOcclusion.png"}, {}, Texture::TextureType::AMBIENT_OCCLUSION).id;
         }
 
         Shader& shader = assetManager.getAsset<Shader>(m_materialComponent.shaderID);
@@ -92,18 +91,16 @@ namespace Kita {
         textures[2] = &assetManager.getAsset<Texture>(m_materialComponent.normalTextureID);
         textures[3] = &assetManager.getAsset<Texture>(m_materialComponent.displacementTextureID);
         textures[4] = &assetManager.getAsset<Texture>(m_materialComponent.ambientOcclusionTextureID);
-        if (const Entity skyboxEntity(&scene, scene.view<SkyboxComponent>().front()); skyboxEntity) {
-            if (const auto& skyboxCmp = skyboxEntity.getComponent<SkyboxComponent>(); skyboxCmp.irradianceCubemapID != AssetManager::INVALID_ASSET_ID) {
-                textures[5] = &assetManager.getAsset<Texture>(skyboxCmp.irradianceCubemapID);
-            }
+        if (const auto* skyboxComponent = m_scene.contextGet<SkyboxComponent>(); skyboxComponent->irradianceCubemapID != AssetManager::INVALID_ASSET_ID) {
+            textures[5] = &assetManager.getAsset<Texture>(skyboxComponent->irradianceCubemapID);
         }
 
-        if (const auto dirShadowComponent = scene.contextGet<DirectionalShadowComponent>()) {
+        if (const auto* dirShadowComponent = m_scene.contextGet<DirectionalShadowComponent>()) {
             textures[6] = dirShadowComponent->properties.texture;
         }
 
         renderer.setMaterialInShader(shader, textures);
-        shader.setUniformFloat("iblIntensity", scene.contextGet<SceneSettingsComponent>()->properties.iblIntensity); //TODO Move to UBO ?
+        shader.setUniformFloat("iblIntensity", m_scene.contextGet<SceneSettingsComponent>()->properties.iblIntensity); //TODO Move to UBO ?
         shader.setUniformMat4("model", glm::mat4(1.0f));
 
         m_chunkRenderPool->render(glm::vec2(m_cameraPos.x, m_cameraPos.z), *m_frustum);

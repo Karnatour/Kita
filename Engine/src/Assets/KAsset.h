@@ -1,7 +1,4 @@
 #pragma once
-
-#include <unordered_set>
-
 #include "AssetImporter.h"
 #include "../Core/DllTemplate.h"
 #include "../Renderer/Scene/ECS/Components/MaterialComponent.h"
@@ -9,7 +6,7 @@
 #include "../Renderer/Scene/ECS/Components/TransformationComponent.h"
 
 namespace Kita {
-    //TODO
+    //TODO baseColorFactor save
     class KITAENGINE_API KAsset {
     public:
         static inline const std::filesystem::path BAKED_PREFIX = "../assets/baked";
@@ -62,6 +59,7 @@ namespace Kita {
         };
 
         struct MaterialData {
+            MaterialComponent::MaterialType type = MaterialComponent::MaterialType::OPAQUE;
             int32_t textureCount;
             unsigned char textureTypes[MAX_MATERIAL_TEXTURE_PATH_COUNT];
             char texturePaths[MAX_MATERIAL_TEXTURE_PATH_COUNT][MAX_PATH_LENGTH];

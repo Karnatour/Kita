@@ -7,6 +7,7 @@
 namespace Kita {
     struct PlayerCharacterProperties {
         glm::vec3 position = glm::vec3(0.0f, 0.0f, 0.0f);
+        glm::vec3 prevPosition = glm::vec3(0.0f, 0.0f, 0.0f);
 
         //Physical Properties
         float mass = 70.0f; // Kg
@@ -18,10 +19,6 @@ namespace Kita {
         float jumpSpeed = 3.0f;
         float bobTime = 0.0f;
         float bobAmount = 0.0f;
-        bool isCurrentlySprinting = false;
-        bool isCurrentlyJumping = false;
-        bool isSwitchingStance = false;
-        bool wasSwitchingStance = false;
 
         //Size
         float heightStanding = 1.0f;
@@ -37,6 +34,11 @@ namespace Kita {
         JPH::Vec3 desiredVelocity = JPH::Vec3::sZero();
         JPH::Vec3 controlInput = JPH::Vec3::sZero();
         bool allowSliding = false;
+        bool hasPosition = false;
+        bool isCurrentlySprinting = false;
+        bool isCurrentlyJumping = false;
+        bool isSwitchingStance = false;
+        bool wasSwitchingStance = false;
         JPH::Ref<JPH::CharacterVirtual> character;
         JPH::Ref<JPH::Shape> currentShape;
 

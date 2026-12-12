@@ -15,8 +15,8 @@ namespace Kita {
         m_planes[static_cast<size_t>(PlaneIndex::RIGHT)] = row(3) - row(0);
         m_planes[static_cast<size_t>(PlaneIndex::BOTTOM)] = row(3) + row(1);
         m_planes[static_cast<size_t>(PlaneIndex::TOP)] = row(3) - row(1);
-        m_planes[static_cast<size_t>(PlaneIndex::NEAR)] = row(3) + row(2);
-        m_planes[static_cast<size_t>(PlaneIndex::FAR)] = row(3) - row(2);
+        m_planes[static_cast<size_t>(PlaneIndex::NEAR)] = row(3) - row(2);
+        m_planes[static_cast<size_t>(PlaneIndex::FAR)] = row(2);
 
         // Normalize
         for (auto& plane : m_planes) {

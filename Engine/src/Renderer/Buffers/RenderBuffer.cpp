@@ -4,7 +4,7 @@
 #include "../GraphicsAPI/OpenGL/GLBuffers/GLRenderBuffer.h"
 
 namespace Kita {
-    std::unique_ptr<RenderBuffer> RenderBuffer::createPtr(const std::pair<int, int>& resolution, BufferType bufferType) {
+    std::unique_ptr<RenderBuffer> RenderBuffer::createPtr(const std::pair<int, int>& resolution, BuffType bufferType) {
         switch (Renderer::getAPI()) {
             case RenderingAPI::OPENGL:
                 return std::make_unique<GLRenderBuffer>(resolution, bufferType);
@@ -25,6 +25,6 @@ namespace Kita {
         return m_resolution;
     }
 
-    RenderBuffer::RenderBuffer(const std::pair<int, int>& resolution, const BufferType bufferType) : m_resolution(resolution), m_bufferType(bufferType) {
+    RenderBuffer::RenderBuffer(const std::pair<int, int>& resolution, const BuffType bufferType) : m_resolution(resolution), m_bufferType(bufferType) {
     }
 } // Kita

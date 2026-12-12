@@ -1,7 +1,4 @@
 #pragma once
-#include <glm/glm.hpp>
-#include <entt/entity/entity.hpp>
-#include <Jolt/Jolt.h>
 #include <Jolt/Core/Reference.h>
 #include <Jolt/Physics/Vehicle/VehicleConstraint.h>
 
@@ -21,8 +18,18 @@ namespace Kita {
         bool fourWheelDrive = false;
         bool antiRollbar = true;
         bool limitedSlipDifferentials = true;
-        float maxEngineTorque = 500.0f;
-        float clutchStrength = 10.0f;
+        // Engine
+        float maxEngineTorque = 550.0f;
+        float minRPM = 800.0f;
+        float maxRPM = 8000.0f;
+        float inertia = 0.25f;
+        //Clutch
+        float clutchStrength = 15.0f;
+        float switchTime = 0.1f;
+        float clutchReleaseTime = 0.15f;
+        float shiftDownRPM = 2500.0f;
+        float shiftUpRPM = 7200.0f;
+
         float frontCasterAngle = 0.0f;
         float frontKingPinAngle = 0.0f;
         float frontCamber = 0.0f;

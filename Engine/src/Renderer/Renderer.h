@@ -27,23 +27,26 @@ namespace Kita {
         void drawTerrain(const Mesh& mesh, const std::unique_ptr<DrawCommandBuffer>& drawCommandBuffer, size_t count);
 
         void setMaterialInShader(Shader& shader, std::span<Texture* const> textures);
+        void resetTextureState(Shader& shader);
 
         void clearColor(float red, float green, float blue, float alpha);
         void clearBit(std::span<const ClearBit> bits);
         void enableCapability(Capability capability);
         void disableCapability(Capability capability);
-        void enableBufferWrite(BufferType bufferType);
-        void disableBufferWrite(BufferType bufferType);
+        void enableBufferWrite(BuffType bufferType);
+        void disableBufferWrite(BuffType bufferType);
         void setDepthFunc(DepthFunction function);
         void setCullMode(CullMode mode);
         void setBlendFunc(BlendFunc functionSrc, BlendFunc functionDst);
+        void setBlendFuncForTarget(size_t target, BlendFunc functionSrc, BlendFunc functionDst);
+        void setDepthClear(double value);
+        void setClipControl(ClipControlOrigin origin, ClipControlDepth depth);
 
         FrameBuffer& getOutputFramebuffer() const;
         FrameBuffer& getMainFramebuffer() const;
 
     private:
         void setTexturesInShader(Shader& shader, std::span<Texture* const> textures);
-        void resetTextureState(Shader& shader);
         void onFrameBufferResize(const FrameBufferResized& event);
         std::unique_ptr<FrameBuffer> m_mainFramebuffer;
         std::unique_ptr<FrameBuffer> m_outputFramebuffer; // post process FBO, used by editor

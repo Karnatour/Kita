@@ -23,7 +23,9 @@ namespace Kita {
             DEPTH_ARRAY = 9,
             DISPLACEMENT = 10,
             AMBIENT_OCCLUSION = 11,
-            OPACITY = 12
+            OPACITY = 12,
+            ACCUMULATION = 13,
+            REVEALAGE = 14
         };
 
         enum class TextureFlags : uint32_t {
@@ -39,7 +41,9 @@ namespace Kita {
             DEPTH_ARRAY = 1u << 8,
             DISPLACEMENT = 1u << 9,
             AMBIENT_OCCLUSION = 1u << 10,
-            OPACITY = 1u << 11
+            OPACITY = 1u << 11,
+            ACCUMULATION = 1u << 12,
+            REVEALAGE = 1u << 13
         };
 
         enum class TextureErrorCode {
@@ -50,15 +54,48 @@ namespace Kita {
             EMPTY = 4,
         };
 
+        enum class TextureFormat {
+            R8,
+            RG8,
+            RGB8,
+            RGBA8,
+
+            SRGB8,
+            SRGB8_ALPHA8,
+
+            R16,
+            RG16,
+            RGB16,
+            RGBA16,
+
+            R16F,
+            RG16F,
+            RGB16F,
+            RGBA16F,
+
+            R32F,
+            RG32F,
+            RGB32F,
+            RGBA32F,
+
+            DEPTH16,
+            DEPTH24,
+            DEPTH32F,
+
+            DEPTH24_STENCIL8,
+            DEPTH32F_STENCIL8
+        };
+
+
         struct TextureError {
             TextureErrorCode code;
             std::string errorStr;
         };
 
         ~Texture() override = default;
-        virtual std::expected<void, TextureError> createTexture(std::vector<std::filesystem::path> texturePaths, TextureType textureType, std::optional<std::pair<int, int>> resolution) = 0;
-        virtual void createBufferTypeTexture(std::pair<int, int> resolution, BufferType bufferType, bool highPrecision) = 0;
-        virtual void createBufferTypeTextureArray(std::pair<int, int> resolution, BufferType bufferType, bool highPrecision, int layersCount) = 0;
+        virtual std::expected<void, TextureError> createTexture(std::vector<std::filesystem::path> paths, TextureType textureType, std::optional<std::pair<int, int>> resolution = std::nullopt, std::optional<TextureFormat> format = std::nullopt) = 0;
+        virtual void createBufferTypeTexture(std::pair<int, int> resolution, BuffType bufferType, bool highPrecision, std::optional<TextureFormat> format = std::nullopt, std::optional<TextureType> textureType = std::nullopt) = 0;
+        virtual void createBufferTypeTextureArray(std::pair<int, int> resolution, BuffType bufferType, bool highPrecision, int layersCount, std::optional<TextureFormat> format = std::nullopt) = 0;
         virtual void bind(unsigned int position) = 0;
         virtual void destroy() = 0;
         virtual void generateMipmaps() = 0;

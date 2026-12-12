@@ -73,7 +73,7 @@ namespace Kita {
         virtual void setUniformFloat(std::string_view location, float value) = 0;
         virtual void setUniformInt(std::string_view location, int value) = 0;
         virtual void setUniformUnsignedInt(std::string_view location, uint32_t value) = 0;
-        virtual void setUniformVec2(std::string_view location, const glm::vec2& value) = 0;
+        virtual void setUniformVec2(std::string_view location, glm::vec2 value) = 0;
         virtual void setUniformVec3(std::string_view location, const glm::vec3& value) = 0;
         virtual void setUniformVec4(std::string_view location, const glm::vec4& value) = 0;
         virtual void setUniformMat2(std::string_view location, const glm::mat2& value) = 0;
@@ -81,7 +81,7 @@ namespace Kita {
         virtual void setUniformMat4(std::string_view location, const glm::mat4& value) = 0;
 
         std::span<const ShaderInfo> getShadersInfo() const;
-
+        std::string getPathsCombined() const;
     protected:
         std::expected<void, ShaderError> replaceDefines(std::string& shaderSource, const std::vector<ShaderDefine>& defines, const std::string& shaderPath);
 

@@ -64,7 +64,7 @@ uniform sampler2DArray ambientOcclusionTex;
 const int GRASS = 0, SNOW = 1, ROCK = 2;
 
 uniform samplerCube cubemapTex;
-uniform sampler2DArray depthTexArray; //directionalShadowMap textureArray
+uniform sampler2DArrayShadow depthTexArray; //directionalShadowMap textureArray
 
 uniform float iblIntensity;
 
@@ -283,17 +283,24 @@ PBRProperties getPBRProperties(vec2 newTexCoord) {
 }
 
 float calculateShadow(vec3 geomNormal, vec3 lightDir){
+    geomNormal = gl_FrontFacing ? normalize(normalVec) : -normalize(normalVec);
+
     float normalDotLightDir = dot(geomNormal, lightDir);
     if (normalDotLightDir <= 0.0) {
         return 1.0;
     }
 
-    vec4 fragPosViewSpace = camera.view * vec4(fragPosWorld, 1.0);
-    float depthValue = abs(fragPosViewSpace.z);
+    const float NORMAL_OFFSET_TEXELS = 1.5;
+    vec2 mapSize = vec2(textureSize(depthTexArray, 0).xy);
+    float margin = 4.0 / mapSize.x;
 
     int layer = directionalShadow.params.x - 1;
     for (int i = 0; i < directionalShadow.params.x; ++i) {
-        if (depthValue < directionalShadow.cascadeSplitDistances[i].x) {
+        vec4 p = directionalShadow.lightSpaceMatrices[i] * vec4(fragPosWorld, 1.0);
+        vec3 ndc = p.xyz / p.w;
+        vec2 uv = ndc.xy * 0.5 + 0.5;
+        if (all(greaterThan(uv, vec2(margin))) && all(lessThan(uv, vec2(1.0 - margin)))
+            && ndc.z > 0.01 && ndc.z < 0.99) {
             layer = i;
             break;
         }
@@ -306,36 +313,35 @@ float calculateShadow(vec3 geomNormal, vec3 lightDir){
     float cascadeRadius = cascadeData.y;
     float depthPerUnit = cascadeData.z;
 
-    vec2 mapSize = vec2(textureSize(depthTexArray, 0).xy);
     float texelWorld = 2.0 * cascadeRadius / mapSize.x;
 
     float sinTheta = sqrt(max(1.0 - normalDotLightDir * normalDotLightDir, 0.0));
     float tanTheta = min(sinTheta / max(normalDotLightDir, 0.001), 4.0);
 
-    const float NORMAL_OFFSET_TEXELS = 1.5;
     vec3 offsetPos = fragPosWorld + geomNormal * texelWorld * NORMAL_OFFSET_TEXELS * sinTheta;
 
     vec4 fragPosLightSpace = lsm * vec4(offsetPos, 1.0);
     vec3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
-    projCoords = projCoords * 0.5 + 0.5;
+    projCoords.xy = projCoords.xy * 0.5 + 0.5;
 
-    if (projCoords.z > 1.0 || projCoords.x < 0.0 || projCoords.x > 1.0 || projCoords.y < 0.0 || projCoords.y > 1.0) {
+    if (projCoords.z < 0.0 || projCoords.z > 1.0 ||
+        projCoords.x < 0.0 || projCoords.x > 1.0 ||
+        projCoords.y < 0.0 || projCoords.y > 1.0) {
         return 0.0;
     }
-
     float biasWorld = texelWorld * (0.5 + 1.0 * tanTheta);
     float bias = biasWorld * depthPerUnit;
 
-    float currentDepth = projCoords.z;
+    float currentDepth = projCoords.z + bias;
     float shadow = 0.0;
     vec2 texelSize = 1.0 / mapSize;
-    for (int x = -2; x <= 2; ++x) {
-        for (int y = -2; y <= 2; ++y) {
-            float pcfDepth = texture(depthTexArray, vec3(projCoords.xy + vec2(x, y) * texelSize, layer)).r;
-            shadow += (currentDepth - bias) > pcfDepth ? 1.0 : 0.0;
+    for (int x = -1; x <= 1; ++x) {
+        for (int y = -1; y <= 1; ++y) {
+            vec2 uv = projCoords.xy + vec2(x, y) * texelSize;
+            shadow += 1.0 - texture(depthTexArray, vec4(uv, float(layer), currentDepth));
         }
     }
-    return shadow / 25.0;
+    return shadow / 9.0;
 }
 
 bool hasTexture(uint flag){

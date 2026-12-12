@@ -1,5 +1,4 @@
 #pragma once
-#include <glm/glm.hpp>
 #include "System.h"
 #include "../../../../Core/DllTemplate.h"
 #include "../../../Buffers/ShaderStorageBuffer.h"
@@ -17,8 +16,8 @@ namespace Kita {
         }
 
         int getOrder() override;
-        void update(Scene& scene) override;
-        void render(Scene& scene) override;
+        void update() override;
+        void render() override;
 
     private:
         // std430 layout

@@ -1,7 +1,6 @@
 #include "KAsset.h"
 #include "../Core/Engine.h"
 #include "../Renderer/Scene/ECS/Components/Components.h"
-#define GLM_ENABLE_EXPERIMENTAL
 #include <glm/gtx/matrix_decompose.hpp>
 
 #include "../Renderer/Scene/ECS/EntityBuilder.h"
@@ -182,10 +181,11 @@ namespace Kita {
         file.read(reinterpret_cast<char*>(&materialHeader), sizeof(materialHeader));
 
         MaterialComponent materialComponent;
+        materialComponent.type = materialHeader.type;
 
         for (int j = 0; j < materialHeader.textureCount; ++j) {
             const auto textureType = static_cast<Texture::TextureType>(materialHeader.textureTypes[j]);
-            auto [textureID, textureAsset] = Engine::getEngine()->getAssetManager().getOrCreateAsset<Texture>(AssetKey{materialHeader.texturePaths[j]}, {}, textureType, std::nullopt);
+            auto [textureID, textureAsset] = Engine::getEngine()->getAssetManager().getOrCreateAsset<Texture>(AssetKey{materialHeader.texturePaths[j]}, {}, textureType);
             switch (textureType) {
                 case Texture::TextureType::ALBEDO:
                     materialComponent.albedoTextureID = textureID;
@@ -344,8 +344,9 @@ namespace Kita {
 
             std::array<Texture*, 5> textures;
 
-            const auto& [shaderID, albedoTexID, metallicRoughnessTexID, normalTexID, displacementTexID, ambientOcclusionTexID, opacityTexID] = entity.getComponent<MaterialComponent>();
-            auto& assetManager = Engine::getEngine()->getAssetManager();
+            const auto& [shaderID, albedoTexID, metallicRoughnessTexID, normalTexID, displacementTexID, ambientOcclusionTexID, opacityTexID,baseColorFactor, materialType] = entity.getComponent<MaterialComponent>();
+            const auto& assetManager = Engine::getEngine()->getAssetManager();
+
             if (albedoTexID != AssetManager::INVALID_ASSET_ID) {
                 textures[materialData.textureCount++] = &assetManager.getAsset<Texture>(albedoTexID);
             }
@@ -364,6 +365,7 @@ namespace Kita {
             if (opacityTexID != AssetManager::INVALID_ASSET_ID) {
                 textures[materialData.textureCount++] = &assetManager.getAsset<Texture>(opacityTexID);
             }
+            materialData.type = materialType;
 
             writeTextures(materialData, textures);
 

@@ -12,8 +12,8 @@ namespace Kita {
         }
 
         int getOrder() override;
-        void update(Scene& scene) override;
-        void render(Scene& scene) override;
+        void update() override;
+        void render() override;
 
     private:
         // std140 layout

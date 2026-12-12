@@ -8,9 +8,36 @@
 #include "../Core/Engine.h"
 #include "../Renderer/Scene/ECS/Components/Components.h"
 #include "../Renderer/Scene/ECS/Components/RenderTags.h"
-#include "../Renderer/Util/MeshUtil.h"
 
 namespace Kita {
+    namespace {
+        std::pair<MaterialComponent::MaterialType, glm::vec4> getMaterialType(const aiMaterial* aiMaterial) {
+            aiColor4D baseColor(1.0f, 1.0f, 1.0f, 1.0f);
+            if (aiMaterial->Get(AI_MATKEY_BASE_COLOR, baseColor) != AI_SUCCESS) {
+                aiMaterial->Get(AI_MATKEY_COLOR_DIFFUSE, baseColor); // non-glTF fallback
+                float opacity = 1.0f;
+                if (aiMaterial->Get(AI_MATKEY_OPACITY, opacity) == AI_SUCCESS) {
+                    baseColor.a = opacity;
+                }
+            }
+
+            auto materialType = MaterialComponent::MaterialType::OPAQUE;
+            if (aiString alphaMode; aiMaterial->Get(AI_MATKEY_GLTF_ALPHAMODE, alphaMode) == AI_SUCCESS) {
+                const std::string mode = alphaMode.C_Str();
+                if (mode == "BLEND") {
+                    materialType = MaterialComponent::MaterialType::TRANSPARENT;
+                } else if (mode == "MASK") {
+                    materialType = MaterialComponent::MaterialType::CUTOUT;
+                }
+            } else if (baseColor.a < 1.0f) {
+                // non-glTF formats: We don't support transparent so assume it's cutout
+                materialType = MaterialComponent::MaterialType::CUTOUT;
+            }
+
+            return std::make_pair(materialType, glm::vec4(baseColor.r, baseColor.g, baseColor.b, baseColor.a));
+        }
+    }
+
     std::expected<Entity, AssetImporter::ImportError> AssetImporter::importModel(const std::filesystem::path& path, Scene& scene, const bool skipPhysics) {
         /*std::expected<Entity, ImportError> result = KAsset::loadFromFile(path, scene, skipPhysics);
         if (result) {
@@ -77,7 +104,16 @@ namespace Kita {
         for (unsigned int materialIndex = 0; materialIndex < aiScene->mNumMaterials; ++materialIndex) {
             const aiMaterial* aiMaterial = aiScene->mMaterials[materialIndex];
             KITA_ENGINE_INFO("[AssetImporter] Starting import of material: {}", aiMaterial->GetName().C_Str());
-            auto& [shaderID, albedoTexID, metallicRoughnessTexID, normalTexID, displacementTexID, ambientOcclusionTexID, opacityTexID] = materials[materialIndex];
+            auto& [shaderID, albedoTexID, metallicRoughnessTexID, normalTexID, displacementTexID, ambientOcclusionTexID, opacityTexID, baseColorFactor, materialType] = materials[materialIndex];
+
+            auto [newMaterialType, newBaseColorFactor] = getMaterialType(aiMaterial);
+            materialType = newMaterialType;
+            baseColorFactor = newBaseColorFactor;
+            if (newMaterialType == MaterialComponent::MaterialType::TRANSPARENT) {
+                shaderID = Engine::getEngine()->getAssetManager().getOrCreateAsset<Shader>(
+                    AssetKey{"KitaDefaultVertex.glsl", "KitaDefaultFragmentTransparent.glsl"}, {},
+                    std::vector{Shader::vert(), Shader::frag({Shader::define("MAX_CASCADES", std::to_string(DirectionalShadowProperties::MAX_CASCADES))})}).id;
+            }
 
             if (auto albedoTexture = importTexture(aiTextureType_BASE_COLOR, *aiMaterial, path).or_else([&]() { return importTexture(aiTextureType_DIFFUSE, *aiMaterial, path); })) {
                 albedoTexID = albedoTexture.value();
@@ -96,6 +132,10 @@ namespace Kita {
             }
             if (auto opacityTexture = importTexture(aiTextureType_OPACITY, *aiMaterial, path)) {
                 opacityTexID = opacityTexture.value();
+                //Last fallback if CUTOUT object returns opacity of 1.0f;
+                if (newMaterialType != MaterialComponent::MaterialType::TRANSPARENT) {
+                    materialType = MaterialComponent::MaterialType::CUTOUT;
+                }
             }
         }
 
@@ -149,10 +189,11 @@ namespace Kita {
         }
 
         addMaterialComponent(newEntity, aiMesh, materials);
+        addRenderLayer(newEntity, aiMesh, materials);
 
-        const auto& engine = Engine::getEngine();
-        const AssetManager::AssetID meshID = engine->getAssetManager().getOrCreateAsset<Mesh>(AssetKey{path.string() + aiMesh->mName.C_Str() + std::to_string(meshIndex)}, {},
-                                                                                              VertexBufferData(std::move(vertices), VertexLayout::getDefaultVertexLayout()), std::move(indices)).id;
+        auto& assetManager = Engine::getEngine()->getAssetManager();
+        const auto meshID = assetManager.getOrCreateAsset<Mesh>(AssetKey{path.string() + aiMesh->mName.C_Str() + std::to_string(meshIndex)}, {}, VertexBufferData(std::move(vertices), VertexLayout::getDefaultVertexLayout()),
+                                                                std::move(indices)).id;
 
         newEntity.addComponent<MeshComponent>(MeshComponent{.meshID = meshID});
         newEntity.addComponent<NameComponent>(NameComponent{.name = aiMesh->mName.C_Str()});
@@ -167,6 +208,23 @@ namespace Kita {
         }
 
         entity.addComponent<MaterialComponent>(materials[aiMesh->mMaterialIndex]);
+    }
+
+    void AssetImporter::addRenderLayer(Entity entity, const aiMesh* aiMesh, const std::vector<MaterialComponent>& materials) {
+        if (aiMesh->mMaterialIndex >= materials.size()) {
+            KITA_ENGINE_ERROR("[AssetImporter] Invalid material index for mesh adding Opaque layer by default for: {}", aiMesh->mName.C_Str());
+            entity.addComponent<RenderInOpaqueLayer>();
+            return;
+        }
+
+        const auto materialType = materials[aiMesh->mMaterialIndex].type;
+        if (materialType == MaterialComponent::MaterialType::OPAQUE) {
+            entity.addComponent<RenderInOpaqueLayer>();
+        } else if (materialType == MaterialComponent::MaterialType::CUTOUT) {
+            entity.addComponent<RenderInCutoutLayer>();
+        } else if (materialType == MaterialComponent::MaterialType::TRANSPARENT) {
+            entity.addComponent<RenderInTransparentLayer>();
+        }
     }
 
     glm::mat4 AssetImporter::convertAiModelMatrixToGLM(const aiMatrix4x4& aiMatrix) {

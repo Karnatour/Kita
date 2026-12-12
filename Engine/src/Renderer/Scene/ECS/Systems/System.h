@@ -24,9 +24,9 @@ namespace Kita {
 
         virtual int getOrder() = 0;
 
-        virtual void update(Scene& scene) = 0;
+        virtual void update() = 0;
 
-        virtual void render(Scene& scene) = 0;
+        virtual void render() = 0;
 
     protected:
         Scene& m_scene;

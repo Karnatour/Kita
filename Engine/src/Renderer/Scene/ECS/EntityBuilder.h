@@ -14,8 +14,8 @@ namespace Kita {
 
     struct KITAENGINE_API EntityBuilder {
         static Entity createDirectionalLight(Scene& scene, bool castShadows = true);
-        static Entity createPlayerCharacter(Scene& scene, const std::optional<std::string>& name, glm::vec3 position = glm::vec3(0.0f));
-        static Entity createVehicle(Scene& scene, const std::string& path, glm::vec3 position = glm::vec3(0.0f));
+        static Entity createPlayerCharacter(Scene& scene, const std::optional<std::string>& name, const glm::vec3& position = glm::vec3(0.0f));
+        static Entity createVehicle(Scene& scene, const std::string& path, const glm::vec3& position = glm::vec3(0.0f), bool fourWheelDrive = false);
         static Entity createActiveCamera(Scene& scene);
         static Entity createRootRenderEntity(Scene& scene, const std::optional<std::string>& name, const std::optional<TransformationComponent>& transformationComponent = std::nullopt);
         static Entity createNodeRenderEntity(Scene& scene, const std::optional<std::string>& name, const std::optional<TransformationComponent>& transformationComponent = std::nullopt);

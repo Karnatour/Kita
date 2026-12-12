@@ -74,7 +74,7 @@ namespace Kita {
         return newBodyID;
     }
 
-    void PhysicsManager::setPosition(const JPH::BodyID id, const glm::vec3 position, const bool zeroVelocity) {
+    void PhysicsManager::setPosition(const JPH::BodyID id, const glm::vec3& position, const bool zeroVelocity) {
         m_physicsSystem->GetBodyInterface().SetPosition(id, PhysicsUtil::GLMToJPHRVec3(position), JPH::EActivation::Activate);
         if (zeroVelocity) {
             m_physicsSystem->GetBodyInterface().SetLinearAndAngularVelocity(id, JPH::Vec3::sZero(), JPH::Vec3::sZero());
@@ -102,16 +102,16 @@ namespace Kita {
         bodyInterface.AddBodiesFinalize(ids.data(), count, state, activation);
     }
 
+    void PhysicsManager::removeBody(const JPH::BodyID id) {
+        m_physicsSystem->GetBodyInterface().RemoveBody(id);
+    }
+
     void PhysicsManager::removeBodies(std::vector<JPH::BodyID>& ids) {
         if (ids.empty()) {
             return;
         };
 
         m_physicsSystem->GetBodyInterface().RemoveBodies(ids.data(), static_cast<int>(ids.size()));
-    }
-
-    void PhysicsManager::removeBody(const JPH::BodyID id) {
-        m_physicsSystem->GetBodyInterface().RemoveBody(id);
     }
 
     void PhysicsManager::destroyBody(const JPH::BodyID id) {
@@ -130,12 +130,34 @@ namespace Kita {
         m_physicsSystem->GetBodyInterface().DeactivateBody(id);
     }
 
-    JPH::PhysicsSystem& PhysicsManager::getPhysicsSystem() {
+    JPH::PhysicsSystem& PhysicsManager::getPhysicsSystem() const {
         return *m_physicsSystem;
     }
 
-    JPH::TempAllocatorImpl& PhysicsManager::getTempAllocator() {
+    JPH::TempAllocatorImpl& PhysicsManager::getTempAllocator() const {
         return *m_tempAllocator;
+    }
+
+    float PhysicsManager::getInterpolationAlpha() const {
+        return static_cast<float>(m_accomulator / FIXED_DELTA_TIME);
+    }
+
+    glm::mat4 PhysicsManager::getInterpolatedModelMatrix(const JPH::BodyID id) const {
+        const auto& bodyInterface = m_physicsSystem->GetBodyInterface();
+        JPH::RVec3 position;
+        JPH::Quat rotation;
+        bodyInterface.GetPositionAndRotation(id, position, rotation);
+
+        const auto it = m_prevStates.find(id.GetIndexAndSequenceNumber());
+        if (!bodyInterface.IsActive(id) || it == m_prevStates.end()) {
+            return getModelMatrix(id);
+        }
+
+        const float alpha = getInterpolationAlpha();
+        const glm::vec3 pos = glm::mix(it->second.position, PhysicsUtil::JPHToGLMVec3(position), alpha);
+        const glm::quat rot = glm::slerp(it->second.rotation, glm::quat(rotation.GetW(), rotation.GetX(), rotation.GetY(), rotation.GetZ()), alpha);
+
+        return glm::translate(glm::mat4(1.0f), pos) * glm::mat4_cast(rot);
     }
 
     void PhysicsManager::init() {
@@ -149,7 +171,8 @@ namespace Kita {
         JPH::RegisterTypes();
 
         m_tempAllocator = std::make_unique<JPH::TempAllocatorImpl>(32 * 1024 * 1024);
-        m_jobSystemThreadPool = std::make_unique<JPH::JobSystemThreadPool>(JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, std::thread::hardware_concurrency() - 1);
+        int threadCount = static_cast<int>(std::max(1u, std::thread::hardware_concurrency() / 2 - 1)); // hwCount / 2 - 1, since we need threads for our threadpool also
+        m_jobSystemThreadPool = std::make_unique<JPH::JobSystemThreadPool>(JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, threadCount);
         m_broadPhaseLayer = std::make_unique<BroadPhaseLayer>();
         m_objectVsBroadPhaseLayerFilter = std::make_unique<ObjectLayerVsBroadPhaseLayerFilter>();
         m_objectLayerPairFilter = std::make_unique<ObjectLayerPairFilter>();
@@ -176,6 +199,8 @@ namespace Kita {
         while (m_accomulator >= FIXED_DELTA_TIME) {
             PreUpdateEvent preUpdateEvent(FIXED_DELTA_TIME);
             EventManager::triggerEvent(preUpdateEvent);
+
+            capturePreviousStates();
 
             m_physicsSystem->Update(FIXED_DELTA_TIME, COLLISION_STEPS, m_tempAllocator.get(), m_jobSystemThreadPool.get());
 
@@ -300,5 +325,18 @@ namespace Kita {
         }
 
         return compoundSettings.Create();
+    }
+
+    void PhysicsManager::capturePreviousStates() {
+        const auto& bodyInterface = m_physicsSystem->GetBodyInterface();
+
+        JPH::BodyIDVector active;
+        m_physicsSystem->GetActiveBodies(JPH::EBodyType::RigidBody, active);
+        for (const JPH::BodyID id : active) {
+            JPH::RVec3 position;
+            JPH::Quat rotation;
+            bodyInterface.GetPositionAndRotation(id, position, rotation);
+            m_prevStates[id.GetIndexAndSequenceNumber()] = BodyState{.position = PhysicsUtil::JPHToGLMVec3(position), .rotation = glm::quat(rotation.GetW(), rotation.GetX(), rotation.GetY(), rotation.GetZ())};
+        }
     }
 } // Kita

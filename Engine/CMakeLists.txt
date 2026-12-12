@@ -245,12 +245,14 @@ target_link_libraries(KitaEngine PUBLIC spdlog::spdlog)
 
 find_package(glfw3 CONFIG REQUIRED)
 target_link_libraries(KitaEngine PUBLIC glfw)
+target_compile_definitions(KitaEngine PUBLIC GLFW_INCLUDE_NONE)
 
 find_package(glad CONFIG REQUIRED)
 target_link_libraries(KitaEngine PUBLIC glad::glad)
 
 find_package(glm CONFIG REQUIRED)
 target_link_libraries(KitaEngine PUBLIC glm::glm)
+target_compile_definitions(KitaEngine PUBLIC GLM_FORCE_DEPTH_ZERO_TO_ONE GLM_ENABLE_EXPERIMENTAL)
 
 find_package(Stb REQUIRED)
 

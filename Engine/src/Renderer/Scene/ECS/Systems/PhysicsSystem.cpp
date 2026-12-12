@@ -10,6 +10,7 @@
 #include "CameraSystem.h"
 #include "../../Scene.h"
 #include "../../../../Core/Engine.h"
+#include "../../../../Core/Time.h"
 #include "../../../../Events/EventManager.h"
 #include "../../../../Events/PhysicsManagerEvents.h"
 #include "../../../../Input/Input.h"
@@ -22,7 +23,7 @@ namespace Kita {
         return Order::PHYSICS;
     }
 
-    void PhysicsSystem::update([[maybe_unused]] Scene& scene) {
+    void PhysicsSystem::update() {
         if (Engine::getEngine()->isFirstFrame()) {
             initPlayerCharacterComponents();
             initVehicleComponents();
@@ -30,15 +31,22 @@ namespace Kita {
                 preUpdatePlayerCharacter(event);
                 preUpdateVehicle(event);
             });
+            EventManager::listenToEvent<PostUpdateEvent>([this](const PostUpdateEvent& event) {
+                postUpdatePlayerCharacter(event);
+            });
         }
         updateSimulationRange();
+
         handlePlayerCharacterInput();
+        updatePlayerCamera();
+
         handleVehicleInput();
+        updateVehicleCamera();
 
         updateModelMatrices();
     }
 
-    void PhysicsSystem::render([[maybe_unused]] Scene& scene) {
+    void PhysicsSystem::render() {
     }
 
     void PhysicsSystem::initPlayerCharacterComponents() {
@@ -83,7 +91,9 @@ namespace Kita {
             updateSettings.mStickToFloorStepDown = -p.character->GetUp() * updateSettings.mStickToFloorStepDown.Length();
             updateSettings.mWalkStairsStepUp = p.character->GetUp() * updateSettings.mWalkStairsStepUp.Length();
 
-            auto& physicsSystem = Engine::getEngine()->getPhysicsManager().getPhysicsSystem();
+            auto& physicsManager = Engine::getEngine()->getPhysicsManager();
+            auto& physicsSystem = physicsManager.getPhysicsSystem();
+
             auto deltaTime = static_cast<float>(event.getFixedDeltaTime());
             p.character->ExtendedUpdate(
                 deltaTime,
@@ -93,50 +103,19 @@ namespace Kita {
                 physicsSystem.GetDefaultLayerFilter(PhysicsLayers::Layers::MOVING),
                 {},
                 {},
-                Engine::getEngine()->getPhysicsManager().getTempAllocator());
+                physicsManager.getTempAllocator());
 
-            bool isStanding = p.character->GetShape() == p.standingShape;
-            float currentHeight = isStanding ? p.heightStanding : p.heightCrouching;
-            float currentRadius = isStanding ? p.radiusStanding : p.radiusCrouching;
-            float eyeY = currentHeight + 2.0f * currentRadius - p.eyeOffset;
-
-            p.position = PhysicsUtil::JPHToGLMVec3(p.character->GetPosition() + JPH::Vec3(0.0f, eyeY, 0.0f));
-
-            constexpr float BOB_SIDE_AMPLITUDE = 0.03f; // left-right sway (meters)
-            constexpr float BOB_VERTICAL_AMPLITUDE = 0.03f; // up-down movement (meters)
-            constexpr float BOB_WALK_SPEED = 6.5f; // step speed when walking
-            constexpr float BOB_SPRINT_SPEED = 9.0f; // step speed when sprinting
-            constexpr float BOB_FADE_SPEED = 10.0f; // how fast the bob fades in/out
-
-            const bool walking = p.character->GetGroundState() == JPH::CharacterBase::EGroundState::OnGround && !p.controlInput.IsNearZero();
-            p.bobAmount = glm::mix(p.bobAmount, walking ? 1.0f : 0.0f, 1.0f - std::exp(-BOB_FADE_SPEED * deltaTime));
-            if (walking) {
-                p.bobTime += deltaTime * (p.isCurrentlySprinting ? BOB_SPRINT_SPEED : BOB_WALK_SPEED);
-            }
-
-            const float bobSide = std::sin(p.bobTime) * BOB_SIDE_AMPLITUDE * p.bobAmount;
-            const float bobY = std::sin(p.bobTime * 2.0f) * BOB_VERTICAL_AMPLITUDE * p.bobAmount;
-
-            glm::vec3 camRight = glm::cross(camera.properties.front, glm::vec3(0.0f, 1.0f, 0.0f));
-            camRight = glm::length2(camRight) > 0.0001f ? glm::normalize(camRight) : glm::vec3(1.0f, 0.0f, 0.0f);
-
-            camera.properties.position = p.position + glm::vec3(0.0f, bobY, 0.0f) + camRight * bobSide;
-
-            if (p.controlInput != JPH::Vec3::sZero()) {
-                p.controlInput = p.controlInput.Normalized();
-            }
+            JPH::Vec3 moveDir = p.controlInput;
 
             JPH::Vec3 front = PhysicsUtil::GLMToJPHVec3(camera.properties.front);
             front.SetY(0.0f);
             front = front.NormalizedOr(JPH::Vec3::sAxisX());
-            JPH::Quat rotation = JPH::Quat::sFromTo(JPH::Vec3::sAxisX(), front);
-            p.controlInput = rotation * p.controlInput;
+            moveDir = JPH::Quat::sFromTo(JPH::Vec3::sAxisX(), front) * moveDir;
 
             float speed = p.isCurrentlySprinting ? p.speed * 2.0f : p.speed;
             if (p.allowControlWhileInAir) {
-                p.desiredVelocity = 0.25f * p.controlInput * speed + 0.75f * p.desiredVelocity;
-
-                p.allowSliding = !p.controlInput.IsNearZero();
+                p.desiredVelocity = 0.25f * moveDir * speed + 0.75f * p.desiredVelocity;
+                p.allowSliding = !moveDir.IsNearZero();
             }
 
             JPH::Quat characterUpRotation = JPH::Quat::sEulerAngles(JPH::Vec3(0.0f, 0.0f, 0.0f));
@@ -169,6 +148,7 @@ namespace Kita {
 
             p.character->SetLinearVelocity(newVelocity);
 
+            bool isStanding = p.character->GetShape() == p.standingShape;
             if (p.isSwitchingStance) {
                 p.isSwitchingStance = false;
                 const JPH::Shape* shape = isStanding ? p.crouchingShape : p.standingShape;
@@ -179,11 +159,30 @@ namespace Kita {
                     physicsSystem.GetDefaultLayerFilter(PhysicsLayers::Layers::MOVING),
                     {},
                     {},
-                    Engine::getEngine()->getPhysicsManager().getTempAllocator())) {
+                    physicsManager.getTempAllocator())) {
                     const JPH::Shape* innerShape = isStanding ? p.innerCrouchingShape : p.innerStandingShape;
                     p.character->SetInnerBodyShape(innerShape);
                 }
             }
+        }
+    }
+
+    void PhysicsSystem::postUpdatePlayerCharacter(const PostUpdateEvent& /*event*/) {
+        for (auto [entityID, playerCharacter, camera] : m_scene.view<PlayerCharacterComponent, CameraComponent>().each()) {
+            if (!Entity(&m_scene, entityID).hasAllComponents<ActiveCamera>()) {
+                continue; // Skip simulation if player doesn't hold active camera component
+            }
+            PlayerCharacterProperties& p = playerCharacter.properties;
+
+            const bool isStanding = p.character->GetShape() == p.standingShape;
+            const float currentHeight = isStanding ? p.heightStanding : p.heightCrouching;
+            const float currentRadius = isStanding ? p.radiusStanding : p.radiusCrouching;
+            const float eyeY = currentHeight + 2.0f * currentRadius - p.eyeOffset;
+
+            const glm::vec3 newPos = PhysicsUtil::JPHToGLMVec3(p.character->GetPosition() + JPH::Vec3(0.0f, eyeY, 0.0f));
+            p.prevPosition = p.hasPosition ? p.position : newPos;
+            p.position = newPos;
+            p.hasPosition = true;
         }
     }
 
@@ -218,6 +217,41 @@ namespace Kita {
         }
     }
 
+    void PhysicsSystem::updatePlayerCamera() {
+        const auto& physicsManager = Engine::getEngine()->getPhysicsManager();
+        const float deltaTime = std::min(static_cast<float>(Time::getDeltaTime()), 0.1f);
+        const float alpha = physicsManager.getInterpolationAlpha();
+
+        constexpr float BOB_SIDE_AMPLITUDE = 0.03f;
+        constexpr float BOB_VERTICAL_AMPLITUDE = 0.03f;
+        constexpr float BOB_WALK_SPEED = 6.5f;
+        constexpr float BOB_SPRINT_SPEED = 9.0f;
+        constexpr float BOB_FADE_SPEED = 10.0f;
+
+        for (auto [entityID, playerCharacter, camera] : m_scene.view<PlayerCharacterComponent, CameraComponent, ActiveCamera>().each()) {
+            PlayerCharacterProperties& p = playerCharacter.properties;
+            if (!p.character) {
+                continue;
+            }
+
+            const bool walking = p.character->GetGroundState() == JPH::CharacterBase::EGroundState::OnGround && !p.controlInput.IsNearZero();
+            p.bobAmount = glm::mix(p.bobAmount, walking ? 1.0f : 0.0f, 1.0f - std::exp(-BOB_FADE_SPEED * deltaTime));
+            if (walking) {
+                p.bobTime += deltaTime * (p.isCurrentlySprinting ? BOB_SPRINT_SPEED : BOB_WALK_SPEED);
+                p.bobTime = std::fmod(p.bobTime, glm::two_pi<float>());
+            }
+
+            const float bobSide = std::sin(p.bobTime) * BOB_SIDE_AMPLITUDE * p.bobAmount;
+            const float bobY = std::sin(p.bobTime * 2.0f) * BOB_VERTICAL_AMPLITUDE * p.bobAmount;
+
+            glm::vec3 camRight = glm::cross(camera.properties.front, glm::vec3(0.0f, 1.0f, 0.0f));
+            camRight = glm::length2(camRight) > 1e-4f ? glm::normalize(camRight) : glm::vec3(1.0f, 0.0f, 0.0f);
+
+            const glm::vec3 renderPos = glm::mix(p.prevPosition, p.position, alpha);
+            camera.properties.position = renderPos + glm::vec3(0.0f, bobY, 0.0f) + camRight * bobSide;
+        }
+    }
+
     void PhysicsSystem::initVehicleComponents() {
         auto& physicsManager = Engine::getEngine()->getPhysicsManager();
 
@@ -229,7 +263,7 @@ namespace Kita {
             JPH::RefConst carShape = JPH::OffsetCenterOfMassShapeSettings(
                 JPH::Vec3(0, -p.halfVehicleHeight, 0),
                 new JPH::RotatedTranslatedShape(boxCenter, JPH::Quat::sIdentity(), new JPH::BoxShape(JPH::Vec3(p.halfVehicleWidth, p.halfVehicleHeight, p.halfVehicleLength))
-                )).Create().Get();
+                    )).Create().Get();
             auto carBodySettings = JPH::BodyCreationSettings(carShape, PhysicsUtil::GLMToJPHVec3(p.position), JPH::Quat::sIdentity(), JPH::EMotionType::Dynamic, PhysicsLayers::Layers::MOVING);
             carBodySettings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
             carBodySettings.mMassPropertiesOverride.mMass = p.vehicleWeight;
@@ -361,8 +395,8 @@ namespace Kita {
         const Entity wheelEntity(&m_scene, wheelEnttID);
         const glm::mat4 localModel = wheelEntity.getComponent<TransformationComponent>().localModel;
 
-        glm::vec3 min(FLT_MAX);
-        glm::vec3 max(-FLT_MAX);
+        glm::vec3 min(std::numeric_limits<float>::max());
+        glm::vec3 max(std::numeric_limits<float>::lowest());
 
         auto meshID = Entity(wheelEntity.getScene(), wheelEntity.getComponent<ChildrenComponent>().children.front()).getComponent<MeshComponent>().meshID;
         auto& bufferData = Engine::getEngine()->getAssetManager().getAsset<Mesh>(meshID).getVertexBuffer().getBufferData();
@@ -376,7 +410,7 @@ namespace Kita {
     }
 
     // https://github.com/jrouwe/JoltPhysics/blob/master/Samples/Tests/Vehicle/VehicleConstraintTest.cpp
-    void PhysicsSystem::preUpdateVehicle(const PreUpdateEvent& event) {
+    void PhysicsSystem::preUpdateVehicle(const PreUpdateEvent& /*event*/) {
         for (auto [entityID,physicsCmp,vehicle,camera, transformation] : m_scene.view<PhysicsComponent, VehicleComponent, CameraComponent, TransformationComponent>().each()) {
             if (!Engine::getEngine()->getPhysicsManager().getPhysicsSystem().GetBodyInterface().IsAdded(physicsCmp.bodyID)) {
                 continue;
@@ -405,54 +439,18 @@ namespace Kita {
                 forward = JPH::Vec3::sAxisZ();
             }
 
-            const float deltaTime = static_cast<float>(event.getFixedDeltaTime());
-            const JPH::Vec3 linearVelocity = p.vehicleConstraint->GetVehicleBody()->GetLinearVelocity();
-            const float speedMetersPerSecond = linearVelocity.Length();
-            // 0 represents 0 m/s, 1 represents 40 m/s
-            const float speedNormalized = glm::clamp(speedMetersPerSecond / 40.0f, 0.0f, 1.0f);
-
-            // Camera smoothing
-            const glm::vec3 carForward = PhysicsUtil::JPHToGLMVec3(forward);
-            const float t = 1.0f - std::exp(-4.0f * deltaTime);
-            glm::vec3 smoothed = glm::mix( //glm::mix does interpolation between two values
-                p.cameraForward, // Current camera angle
-                carForward, t); // Angle where car is heading
-            // Prevent NaN values
-            if (glm::length2(smoothed) > 0.0001f) {
-                p.cameraForward = glm::normalize(smoothed);
-            }
-
-            // Correct camera angle when driving up hill
-            const JPH::Vec3 fullForward = p.vehicleConstraint->GetVehicleBody()->GetRotation().RotateAxisZ();
-            const float carPitch = std::asin(glm::clamp(fullForward.GetY(), -1.0f, 1.0f));
-            const float pitchFollow = 1.0f - std::exp(-3.0f * deltaTime);
-            p.cameraPitchInRadians = glm::mix(p.cameraPitchInRadians, carPitch * 0.85f, pitchFollow);
-
-            const glm::vec3 camDir = glm::normalize(glm::vec3(
-                p.cameraForward.x * std::cos(p.cameraPitchInRadians),
-                std::sin(p.cameraPitchInRadians),
-                p.cameraForward.z * std::cos(p.cameraPitchInRadians)));
-
-            // Params
-            const float distance = glm::mix(5.5f, 7.5f, speedNormalized);
-            const float height = glm::mix(2.0f, 2.6f, speedNormalized);
-            const float lookAhead = glm::mix(6.0f, 12.0f, speedNormalized);
-
-            // Finalize camera update
-            const glm::vec3 carPos = PhysicsUtil::JPHToGLMVec3(p.vehicleConstraint->GetVehicleBody()->GetPosition());
-            camera.properties.position = carPos - camDir * distance + glm::vec3(0.0f, height, 0.0f);
-
-            const glm::vec3 lookTarget = carPos + camDir * lookAhead + glm::vec3(0.0f, 0.8f, 0.0f);
-            const glm::vec3 front = glm::normalize(lookTarget - camera.properties.position);
-            camera.properties.pitch = glm::degrees(std::asin(front.y));
-            camera.properties.yaw = glm::degrees(std::atan2(front.z, front.x));
-            CameraUtil::updateOrientationVectors(camera.properties);
-
             auto controller = static_cast<JPH::WheeledVehicleController*>(p.vehicleConstraint->GetController());
             controller->GetEngine().mMaxTorque = p.maxEngineTorque;
+            controller->GetEngine().mMinRPM = p.minRPM;
+            controller->GetEngine().mMaxRPM = p.maxRPM;
+            controller->GetEngine().mInertia = p.inertia;
             controller->GetTransmission().mClutchStrength = p.clutchStrength;
+            controller->GetTransmission().mSwitchTime = p.switchTime;
+            controller->GetTransmission().mClutchReleaseTime = p.clutchReleaseTime;
+            controller->GetTransmission().mShiftDownRPM = p.shiftDownRPM;
+            controller->GetTransmission().mShiftUpRPM = p.shiftUpRPM;
 
-            const float limitedSlipDifferentialVal = p.limitedSlipDifferentials ? 1.4f : FLT_MAX;
+            const float limitedSlipDifferentialVal = p.limitedSlipDifferentials ? 1.4f : std::numeric_limits<float>::max();
             controller->SetDifferentialLimitedSlipRatio(limitedSlipDifferentialVal);
             for (auto& differential : controller->GetDifferentials()) {
                 differential.mLimitedSlipRatio = limitedSlipDifferentialVal;
@@ -505,8 +503,65 @@ namespace Kita {
         }
     }
 
+    void PhysicsSystem::updateVehicleCamera() {
+        const auto& physicsManager = Engine::getEngine()->getPhysicsManager();
+        const float deltaTime = std::min(static_cast<float>(Time::getDeltaTime()), 0.1f);
+
+        for (auto [entityID, physicsCmp, vehicle, camera] : m_scene.view<PhysicsComponent, VehicleComponent, CameraComponent>().each()) {
+            if (!physicsManager.getPhysicsSystem().GetBodyInterface().IsAdded(physicsCmp.bodyID)) {
+                continue;
+            }
+
+            VehicleProperties& p = vehicle.properties;
+            const JPH::Body* body = p.vehicleConstraint->GetVehicleBody();
+
+            const glm::mat4 bodyModel = physicsManager.getInterpolatedModelMatrix(physicsCmp.bodyID);
+            const auto carPos = glm::vec3(bodyModel[3]);
+            const glm::vec3 fullForward = glm::normalize(glm::vec3(bodyModel[2]));
+
+            glm::vec3 flatForward = fullForward;
+            flatForward.y = 0.0f;
+            const float length = glm::length(flatForward);
+            const glm::vec3 carForward = length > 1e-4f ? flatForward / length : glm::vec3(0.0f, 0.0f, 1.0f);
+
+            const float speedNormalized = glm::clamp(body->GetLinearVelocity().Length() / 40.0f, 0.0f, 1.0f);
+
+            // Camera smoothing
+            const float t = 1.0f - std::exp(-4.0f * deltaTime);
+            glm::vec3 smoothed = glm::mix(p.cameraForward, carForward, t);
+            if (glm::length2(smoothed) > 1e-4f) {
+                p.cameraForward = glm::normalize(smoothed);
+            }
+
+            // Correct camera angle when driving up hill
+            const float carPitch = std::asin(glm::clamp(fullForward.y, -1.0f, 1.0f));
+            const float pitchFollow = 1.0f - std::exp(-3.0f * deltaTime);
+            p.cameraPitchInRadians = glm::mix(p.cameraPitchInRadians, carPitch * 0.85f, pitchFollow);
+
+            const glm::vec3 camDir = glm::normalize(glm::vec3(
+                p.cameraForward.x * std::cos(p.cameraPitchInRadians),
+                std::sin(p.cameraPitchInRadians),
+                p.cameraForward.z * std::cos(p.cameraPitchInRadians)));
+
+            // Params
+            const float distance = glm::mix(5.5f, 7.5f, speedNormalized);
+            const float height = glm::mix(2.0f, 2.6f, speedNormalized);
+            const float lookAhead = glm::mix(6.0f, 12.0f, speedNormalized);
+
+            // Finalize camera update
+            camera.properties.position = carPos - camDir * distance + glm::vec3(0.0f, height, 0.0f);
+
+            const glm::vec3 lookTarget = carPos + camDir * lookAhead + glm::vec3(0.0f, 0.8f, 0.0f);
+            const glm::vec3 front = glm::normalize(lookTarget - camera.properties.position);
+            camera.properties.pitch = glm::degrees(std::asin(front.y));
+            camera.properties.yaw = glm::degrees(std::atan2(front.z, front.x));
+            CameraUtil::updateOrientationVectors(camera.properties);
+        }
+    }
+
     void PhysicsSystem::updateSimulationRange() {
-        if (!CameraUtil::activeCameraExists(m_scene)) return;
+        if (!CameraUtil::activeCameraExists(m_scene))
+            return;
 
         const auto cam = Entity(&m_scene, m_scene.view<CameraComponent, ActiveCamera>().front());
         const glm::vec3 camPos = cam.getComponent<CameraComponent>().properties.position;
@@ -519,7 +574,8 @@ namespace Kita {
         m_toRemove.clear();
 
         for (auto [entityID, physics] : m_scene.view<PhysicsComponent>().each()) {
-            if (physics.bodyID.IsInvalid()) continue;
+            if (physics.bodyID.IsInvalid())
+                continue;
 
             const float distSq = glm::distance2(physicsManager.getPosition(physics.bodyID), camPos);
             const bool inRange = distSq < m_simulationDistanceSquared;
@@ -555,7 +611,7 @@ namespace Kita {
                 continue;
             }
 
-            const glm::mat4 physicsModelMatrix = physicsManager.getModelMatrix(physics.bodyID);
+            const glm::mat4 physicsModelMatrix = physicsManager.getInterpolatedModelMatrix(physics.bodyID);
             const glm::mat4 scaleMatrix = glm::scale(glm::mat4(1.0f), TransformationUtil::decompose(transformation.worldModel).scale);
             transformation.worldModel = physicsModelMatrix * scaleMatrix;
 

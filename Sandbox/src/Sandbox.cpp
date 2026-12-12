@@ -34,7 +34,7 @@ void Sandbox::onInit() {
     Kita::TransformationUtil::setWorldPosition(tree,glm::vec3(-10.0f,5.0f,80.0f));
     m_player = Kita::EntityBuilder::createPlayerCharacter(*m_scene, "Player", glm::vec3(1.0f, 1.0f, 0.0f));
 
-    m_vehicle = Kita::EntityBuilder::createVehicle(*m_scene, "911final/911f.gltf", glm::vec3(0.0f, 10.0f, 0.0f));
+    m_vehicle = Kita::EntityBuilder::createVehicle(*m_scene, "911final/911f.gltf", glm::vec3(0.0f, 10.0f, 0.0f), true);
 
     Kita::EntityBuilder::createDirectionalLight(*m_scene);
 

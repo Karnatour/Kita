@@ -5,7 +5,7 @@
 #include "../Scene/ECS/Components/CameraComponent.h"
 
 namespace Kita {
-    glm::mat4 CameraUtil::getViewMatrix(const glm::vec3 position, const glm::vec3 front, const glm::vec3 up) {
+    glm::mat4 CameraUtil::getViewMatrix(const glm::vec3& position, const glm::vec3& front, const glm::vec3& up) {
         return glm::lookAt(position, position + front, up);
     }
 
@@ -18,7 +18,7 @@ namespace Kita {
     }
 
     glm::mat4 CameraUtil::getProjectionMatrix(const float fov, const std::pair<int, int> viewport, const float zNear, const float zFar) {
-        return glm::perspective(glm::radians(fov), static_cast<float>(viewport.first) / static_cast<float>(viewport.second), zNear, zFar);
+        return glm::perspective(glm::radians(fov), static_cast<float>(viewport.first) / static_cast<float>(viewport.second), zFar, zNear);
     }
 
     glm::mat4 CameraUtil::getViewProjection(const CameraProperties& properties, const std::pair<int, int> viewport) {

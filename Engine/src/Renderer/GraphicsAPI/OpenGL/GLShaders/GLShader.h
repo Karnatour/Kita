@@ -14,7 +14,7 @@ namespace Kita {
         void setUniformFloat(std::string_view location, float value) override;
         void setUniformInt(std::string_view location, int value) override;
         void setUniformUnsignedInt(std::string_view location, uint32_t value) override;
-        void setUniformVec2(std::string_view location, const glm::vec2& value) override;
+        void setUniformVec2(std::string_view location, glm::vec2 value) override;
         void setUniformVec3(std::string_view location, const glm::vec3& value) override;
         void setUniformVec4(std::string_view location, const glm::vec4& value) override;
         void setUniformMat2(std::string_view location, const glm::mat2& value) override;

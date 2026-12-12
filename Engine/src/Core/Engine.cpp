@@ -68,8 +68,6 @@ namespace Kita {
 
     void Engine::run() {
         initGame();
-        m_renderer->enableCapability(Capability::DEPTH_TEST);
-        m_renderer->clearColor(0.07f, 0.09f, 0.15f, 1.0f);
         while (m_isRunning) {
             KITA_ENGINE_PROFILE("Frame loop");
             update();
