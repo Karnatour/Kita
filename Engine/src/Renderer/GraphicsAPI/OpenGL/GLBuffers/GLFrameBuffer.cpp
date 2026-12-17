@@ -37,9 +37,9 @@ namespace Kita {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
     }
 
-    void GLFrameBuffer::attachCubemapFace(const Texture& cubemapTexture, const int faceIndex) {
+    void GLFrameBuffer::attachCubemapFace(const Texture& cubemapTexture, const int faceIndex, const unsigned int mipmapLevel) {
         m_resolution = cubemapTexture.getResolution();
-        glNamedFramebufferTextureLayer(m_fbo, GL_COLOR_ATTACHMENT0, cubemapTexture.getTexture(), 0, faceIndex);
+        glNamedFramebufferTextureLayer(m_fbo, GL_COLOR_ATTACHMENT0, cubemapTexture.getTexture(), mipmapLevel, faceIndex);
     }
 
     void GLFrameBuffer::attachExternalTexture(const BuffType bufferType, const Texture& texture) {
@@ -71,13 +71,13 @@ namespace Kita {
     }
 
     void GLFrameBuffer::createAndAttachAttachments() {
-        for (const auto& [bufferType, attachmentType, textureFormat,textureType] : m_attachments) {
+        for (const auto& [bufferType, attachmentType, textureFormat,textureType, textureWrap, textureFilter] : m_attachments) {
             switch (attachmentType) {
                 case AttachType::RENDERBUFFER:
                     createAndAttachRenderBuffer(bufferType);
                     break;
                 case AttachType::TEXTURE:
-                    createAndAttachTexture(bufferType, m_highPrecision, textureFormat, textureType);
+                    createAndAttachTexture(bufferType, m_highPrecision, textureFormat, textureType, textureWrap, textureFilter);
                     break;
             }
         }
@@ -108,13 +108,14 @@ namespace Kita {
         }
     }
 
-    void GLFrameBuffer::createAndAttachTexture(const BuffType bufferType, const bool highPrecision, const std::optional<Texture::TextureFormat> format, const std::optional<Texture::TextureType> textureType) {
+    void GLFrameBuffer::createAndAttachTexture(const BuffType bufferType, const bool highPrecision, const std::optional<Texture::TextureFormat> format, const std::optional<Texture::TextureType> textureType,
+                                               const std::optional<Texture::TextureWrap> textureWrap, const std::optional<Texture::TextureFilter> textureFilter) {
         switch (bufferType) {
             case BuffType::COLOR: {
                 auto& colorTexture = m_colorTextures.emplace_back(Texture::createPtr());
                 m_layers > 1
                     ? colorTexture->createBufferTypeTextureArray(m_resolution, bufferType, highPrecision, m_layers, format)
-                    : colorTexture->createBufferTypeTexture(m_resolution, bufferType, highPrecision, format, textureType);
+                    : colorTexture->createBufferTypeTexture(m_resolution, bufferType, highPrecision, format, textureType, textureWrap, textureFilter);
                 glNamedFramebufferTexture(m_fbo, GL_COLOR_ATTACHMENT0 + static_cast<GLenum>(m_colorTextures.size() - 1), colorTexture->getTexture(), 0);
                 break;
             }
@@ -122,7 +123,7 @@ namespace Kita {
                 m_depthTexture = Texture::createPtr();
                 m_layers > 1
                     ? m_depthTexture->createBufferTypeTextureArray(m_resolution, bufferType, highPrecision, m_layers, format)
-                    : m_depthTexture->createBufferTypeTexture(m_resolution, bufferType, highPrecision, format, textureType);
+                    : m_depthTexture->createBufferTypeTexture(m_resolution, bufferType, highPrecision, format, textureType, textureWrap, textureFilter);
                 glNamedFramebufferTexture(m_fbo, GL_DEPTH_STENCIL_ATTACHMENT, m_depthTexture->getTexture(), 0);
                 break;
             default:

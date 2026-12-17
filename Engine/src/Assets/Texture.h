@@ -25,7 +25,9 @@ namespace Kita {
             AMBIENT_OCCLUSION = 11,
             OPACITY = 12,
             ACCUMULATION = 13,
-            REVEALAGE = 14
+            REVEALAGE = 14,
+            BRDF_LUT = 15,
+            PREFILTER = 16
         };
 
         enum class TextureFlags : uint32_t {
@@ -43,7 +45,9 @@ namespace Kita {
             AMBIENT_OCCLUSION = 1u << 10,
             OPACITY = 1u << 11,
             ACCUMULATION = 1u << 12,
-            REVEALAGE = 1u << 13
+            REVEALAGE = 1u << 13,
+            BRDF_LUT = 1u << 14,
+            PREFILTER = 1u << 15
         };
 
         enum class TextureErrorCode {
@@ -86,6 +90,18 @@ namespace Kita {
             DEPTH32F_STENCIL8
         };
 
+        enum class TextureWrap {
+            CLAMP_TO_EDGE,
+            CLAMP_TO_BORDER,
+            MIRRORED_REPEAT,
+            MIRRORED_CLAMP_TO_EDGE,
+            REPEAT,
+        };
+
+        enum class TextureFilter {
+            NEAREST,
+            LINEAR
+        };
 
         struct TextureError {
             TextureErrorCode code;
@@ -93,12 +109,15 @@ namespace Kita {
         };
 
         ~Texture() override = default;
-        virtual std::expected<void, TextureError> createTexture(std::vector<std::filesystem::path> paths, TextureType textureType, std::optional<std::pair<int, int>> resolution = std::nullopt, std::optional<TextureFormat> format = std::nullopt) = 0;
-        virtual void createBufferTypeTexture(std::pair<int, int> resolution, BuffType bufferType, bool highPrecision, std::optional<TextureFormat> format = std::nullopt, std::optional<TextureType> textureType = std::nullopt) = 0;
+        virtual std::expected<void, TextureError> createTexture(std::vector<std::filesystem::path> paths, TextureType textureType, std::optional<std::pair<int, int>> resolution = std::nullopt, std::optional<TextureFormat> format = std::nullopt,
+                                                                std::optional<TextureWrap> wrap = std::nullopt, std::optional<TextureFilter> filter = std::nullopt) = 0;
+        virtual void createBufferTypeTexture(std::pair<int, int> resolution, BuffType bufferType, bool highPrecision, std::optional<TextureFormat> format = std::nullopt, std::optional<TextureType> textureType = std::nullopt,
+                                             std::optional<TextureWrap> wrap = std::nullopt, std::optional<TextureFilter> filter = std::nullopt) = 0;
         virtual void createBufferTypeTextureArray(std::pair<int, int> resolution, BuffType bufferType, bool highPrecision, int layersCount, std::optional<TextureFormat> format = std::nullopt) = 0;
         virtual void bind(unsigned int position) = 0;
         virtual void destroy() = 0;
         virtual void generateMipmaps() = 0;
+        virtual void generateMipmaps(int base, int max) = 0;
         static std::unique_ptr<Texture> createPtr();
         unsigned int getTexture() const;
         int getWidth() const;
@@ -117,6 +136,8 @@ namespace Kita {
         bool m_highPrecision = false;
         std::vector<std::filesystem::path> m_paths;
         TextureType m_textureType = TextureType::NONE;
+        TextureWrap m_textureWrap = TextureWrap::REPEAT;
+        TextureFilter m_textureFilter = TextureFilter::LINEAR;
     };
 
     constexpr Texture::TextureFlags operator|(Texture::TextureFlags a, Texture::TextureFlags b) {

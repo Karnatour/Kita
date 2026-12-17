@@ -3,7 +3,7 @@
 const uint OPACITY = 1u << 11;
 
 uniform uint textureState;
-uniform sampler2D opacityTex;
+layout (binding = 11) uniform sampler2D opacityTex;
 
 in vec2 texCoord;
 in vec4 color;

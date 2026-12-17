@@ -51,16 +51,21 @@ out vec4 FragColor;
 
 uniform uint textureState;
 
-uniform sampler2D albedoTex;
-uniform sampler2D metallicRoughnessTex;
-uniform sampler2D normalTex;
-uniform samplerCube cubemapTex;
-uniform sampler2DArrayShadow depthTexArray; //directionalShadowMap textureArray
-uniform sampler2D displacementTex;
-uniform sampler2D ambientOcclusionTex;
-uniform sampler2D opacityTex;
+layout (binding = 0) uniform sampler2D albedoTex;
+layout (binding = 1) uniform sampler2D metallicRoughnessTex;
+layout (binding = 2) uniform samplerCube cubemapTex; // irradiance
+layout (binding = 7) uniform sampler2D normalTex;
+layout (binding = 8) uniform sampler2DArrayShadow depthTexArray; //directionalShadowMap textureArray
+layout (binding = 9) uniform sampler2D displacementTex;
+layout (binding = 10) uniform sampler2D ambientOcclusionTex;
+layout (binding = 11) uniform sampler2D opacityTex;
+layout (binding = 14) uniform sampler2D brdfLutTex;
+layout (binding = 15) uniform samplerCube prefilterTex;
 
 uniform float iblIntensity;
+uniform vec4 baseColorFactor;
+uniform float baseMetallicFactor;
+uniform float baseRoughnessFactor;
 
 in vec4 color;
 in vec2 texCoord;
@@ -80,7 +85,7 @@ float GeometrySchlickGGX(float normalDot, float roughness);
 float GeometrySmith(float normalDotViewDir, float normalDotLightDir, float roughness);
 float calculateShadow(vec3 normal, vec3 lightDir);
 bool hasTexture(uint flag);
-PBRProperties getPBRProperties(vec2 newTexCoord);
+PBRProperties getPBRProperties(vec2 newTexCoord, vec3 baseRgb);
 float random(vec2 p);
 vec3 randomColor(vec2 p);
 vec2 parallaxOcclusionMapping(vec2 texCoord, vec3 viewDirTangentSpace, vec2 dx, vec2 dy);
@@ -89,17 +94,6 @@ const float PI = 3.14159265359;
 
 void main()
 {
-    float alpha;
-    if (hasTexture(OPACITY)) {
-        alpha = texture(opacityTex, texCoord).r;
-    } else {
-        alpha = color.a;
-    }
-
-    if (alpha < 0.5) {
-        discard;
-    }
-
     vec2 newTexCoord = texCoord;
     vec3 viewDirWorld = normalize(camera.position.xyz - fragPosWorld);
 
@@ -108,8 +102,26 @@ void main()
         newTexCoord = parallaxOcclusionMapping(texCoord, viewDirTangentSpace, dFdx(texCoord), dFdy(texCoord));
     }
 
+    vec4 tex = vec4(1.0);
+    if (hasTexture(ALBEDO)) {
+        tex = texture(albedoTex, newTexCoord);
+    }
+    vec4 base = baseColorFactor * color * tex;
+
+    float alpha;
+    if (hasTexture(OPACITY)) {
+        alpha = texture(opacityTex, newTexCoord).r;
+    } else {
+        alpha = base.a;
+    }
+
+    if (alpha < 0.5) {
+        discard;
+    }
+
     vec3 normal = getNormal(newTexCoord);
-    PBRProperties PBRData = getPBRProperties(newTexCoord);
+
+    PBRProperties PBRData = getPBRProperties(newTexCoord, base.rgb);
 
     vec3 F0 = vec3(0.04);
     F0 = mix(F0, PBRData.albedo, PBRData.metallic);
@@ -129,11 +141,21 @@ void main()
         }
     }
 
-    vec3 kS = fresnelSchlickRoughness(max(dot(normal, viewDirWorld), 0.0), F0, PBRData.roughness);
-    vec3 kD = 1.0 - kS;
+    float normalDotViewDir = max(dot(normal, viewDirWorld), 0.0);
+
     vec3 irradiance = texture(cubemapTex, normal).rgb;
     vec3 diffuse = irradiance * PBRData.albedo;
-    vec3 ambient = kD * diffuse * iblIntensity * PBRData.ao;
+
+    vec3 R = reflect(-viewDirWorld, normal);
+    vec3 prefilteredColor = textureLod(prefilterTex, R, PBRData.roughness * MAX_REFLECTION_LOD).rgb;
+    vec2 brdf = texture(brdfLutTex, vec2(normalDotViewDir, PBRData.roughness)).rg;
+
+    vec3 specularWeight = F0 * brdf.x + brdf.y;
+    vec3 specular = prefilteredColor * specularWeight;
+
+    vec3 kD = (1.0 - specularWeight) * (1.0 - PBRData.metallic);
+
+    vec3 ambient = (kD * diffuse + specular) * iblIntensity * PBRData.ao;
 
     vec3 finalColor = ambient + combined;
     FragColor = vec4(finalColor, 1.0);
@@ -147,15 +169,12 @@ vec3 getNormal(vec2 newTexCoord) {
     vec3 normal;
     if (hasTexture(NORMAL)) {
         vec3 mapN = texture(normalTex, newTexCoord).rgb * 2.0 - 1.0;
-        if (!gl_FrontFacing){
-            mapN.z = -mapN.z;
-        }
         normal = normalize(mat3(T, B, N) * mapN);
     } else {
         normal = normalize(normalVec);
-        if (!gl_FrontFacing){
-            normal = -normal;
-        }
+    }
+    if (!gl_FrontFacing){
+        normal = -normal;
     }
     return normal;
 }
@@ -164,7 +183,9 @@ vec3 calculateDirectionalLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, 
     vec3 lightDir = normalize(-light.direction.xyz);
 
     float shadow = 0.0;
-    shadow = calculateShadow(normalize(normalVec), lightDir);
+    if (light.params.y != 0) {
+        shadow = calculateShadow(normalize(normalVec), lightDir);
+    }
 
     float attenuation = 1.0;
     vec3 outgoingRadiance = calculateOutgoingRadiance(normal, viewDir, lightDir, attenuation, F0, PBRData, light);
@@ -189,7 +210,7 @@ vec3 calculateSpotLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, PBRProp
 
     float theta = dot(lightDir, normalize(-light.direction.xyz));
     float epsilon = light.cutOff.x - light.cutOff.y;
-    float intensity = clamp((theta - light.cutOff.y) / epsilon, 0.0, 1.0);
+    float intensity = max(clamp((theta - light.cutOff.y) / epsilon, 0.0, 1.0), 1e-4);
 
     vec3 outgoingRadiance = calculateOutgoingRadiance(normal, viewDir, lightDir, attenuation, F0, PBRData, light);
     return outgoingRadiance * intensity;// * (1.0 - shadow)
@@ -261,23 +282,18 @@ float GeometrySmith(float normalDotViewDir, float normalDotLightDir, float rough
     return ggx1 * ggx2;
 }
 
-PBRProperties getPBRProperties(vec2 newTexCoord) {
+PBRProperties getPBRProperties(vec2 newTexCoord, vec3 baseRgb) {
     PBRProperties PBRData;
-    if (hasTexture(ALBEDO)){
-        PBRData.albedo = texture(albedoTex, newTexCoord).rgb;
+    PBRData.albedo = baseRgb;
+    if (hasTexture(METALLIC_ROUGHNESS)) {
+        vec4 mr = texture(metallicRoughnessTex, newTexCoord);
+        PBRData.roughness = mr.g * baseRoughnessFactor;
+        PBRData.metallic = mr.b * baseMetallicFactor;
+    } else {
+        PBRData.roughness = baseRoughnessFactor;
+        PBRData.metallic = baseMetallicFactor;
     }
-    else {
-        PBRData.albedo = vec3(0.0f);
-    }
-    if (hasTexture(METALLIC_ROUGHNESS)){
-        vec4 metallicRoughness = texture(metallicRoughnessTex, newTexCoord);
-        PBRData.roughness = metallicRoughness.g;
-        PBRData.metallic = metallicRoughness.b;
-    }
-    else {
-        PBRData.roughness = 1.0f;
-        PBRData.metallic = 0.0f;
-    }
+    PBRData.roughness = clamp(PBRData.roughness, 0.04, 1.0);
     if (hasTexture(AMBIENT_OCCLUSION)) {
         PBRData.ao = texture(ambientOcclusionTex, newTexCoord).r;
     } else {

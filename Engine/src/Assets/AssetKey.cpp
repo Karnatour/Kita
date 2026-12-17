@@ -6,6 +6,20 @@ namespace Kita {
         KITA_ENGINE_ASSERT(!m_paths.empty(), "[AssetKey] Key needs at least one path");
     }
 
+    bool AssetKey::hasKitaPrefix(const std::filesystem::path& path) {
+        return path.string().starts_with("Kita::");
+    }
+
+    bool AssetKey::hasKitaPrefix(std::span<const std::filesystem::path> paths) {
+        return std::ranges::any_of(paths, [](const auto& path) {
+            return hasKitaPrefix(path);
+        });
+    }
+
+    bool AssetKey::hasKitaPrefix() const {
+        return hasKitaPrefix(m_paths);
+    }
+
     std::vector<std::filesystem::path> AssetKey::takePaths() && {
         return std::move(m_paths);
     }

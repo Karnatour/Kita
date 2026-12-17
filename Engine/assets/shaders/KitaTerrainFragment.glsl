@@ -55,16 +55,18 @@ out vec4 FragColor;
 
 uniform uint textureState;
 
-uniform sampler2DArray albedoTex;
-uniform sampler2DArray metallicRoughnessTex;
-uniform sampler2DArray normalTex;
-uniform sampler2DArray displacementTex;
-uniform sampler2DArray ambientOcclusionTex;
-
 const int GRASS = 0, SNOW = 1, ROCK = 2;
 
-uniform samplerCube cubemapTex;
-uniform sampler2DArrayShadow depthTexArray; //directionalShadowMap textureArray
+layout (binding = 0) uniform sampler2DArray albedoTex;
+layout (binding = 1) uniform sampler2DArray metallicRoughnessTex;
+layout (binding = 2) uniform samplerCube cubemapTex; // irradiance
+layout (binding = 7) uniform sampler2DArray normalTex;
+layout (binding = 8) uniform sampler2DArrayShadow depthTexArray; //directionalShadowMap textureArray
+layout (binding = 9) uniform sampler2DArray displacementTex;
+layout (binding = 10) uniform sampler2DArray ambientOcclusionTex;
+layout (binding = 11) uniform sampler2D opacityTex;
+layout (binding = 14) uniform sampler2D brdfLutTex;
+layout (binding = 15) uniform samplerCube prefilterTex;
 
 uniform float iblIntensity;
 
@@ -130,11 +132,21 @@ void main()
         }
     }
 
-    vec3 kS = fresnelSchlickRoughness(max(dot(normal, viewDirWorld), 0.0), F0, PBRData.roughness);
-    vec3 kD = 1.0 - kS;
+    float normalDotViewDir = max(dot(normal, viewDirWorld), 0.0);
+
     vec3 irradiance = texture(cubemapTex, normal).rgb;
     vec3 diffuse = irradiance * PBRData.albedo;
-    vec3 ambient = kD * diffuse * iblIntensity * PBRData.ao;
+
+    vec3 R = reflect(-viewDirWorld, normal);
+    vec3 prefilteredColor = textureLod(prefilterTex, R, PBRData.roughness * MAX_REFLECTION_LOD).rgb;
+    vec2 brdf = texture(brdfLutTex, vec2(normalDotViewDir, PBRData.roughness)).rg;
+
+    vec3 specularWeight = F0 * brdf.x + brdf.y;
+    vec3 specular = prefilteredColor * specularWeight;
+
+    vec3 kD = (1.0 - specularWeight) * (1.0 - PBRData.metallic);
+
+    vec3 ambient = (kD * diffuse + specular) * iblIntensity * PBRData.ao;
 
     vec3 finalColor = ambient + combined;
     FragColor = vec4(finalColor, 1.0);
@@ -151,7 +163,7 @@ vec3 getNormal(vec2 newTexCoord, float dist) {
         return geomN;
     }
 
-    vec3 n = texture(normalTex, vec3(newTexCoord,0)).rgb * 2.0 - 1.0;
+    vec3 n = texture(normalTex, vec3(newTexCoord, 0)).rgb * 2.0 - 1.0;
     vec3 mapped = normalize(TBNMat * n);
     return normalize(mix(geomN, mapped, weight));
 }
@@ -160,7 +172,9 @@ vec3 calculateDirectionalLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, 
     vec3 lightDir = normalize(-light.direction.xyz);
 
     float shadow = 0.0;
-    shadow = calculateShadow(normalize(normalVec), lightDir);
+    if (light.params.y != 0) {
+        shadow = calculateShadow(normalize(normalVec), lightDir);
+    }
 
     float attenuation = 1.0;
     vec3 outgoingRadiance = calculateOutgoingRadiance(normal, viewDir, lightDir, attenuation, F0, PBRData, light);
@@ -185,7 +199,7 @@ vec3 calculateSpotLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, PBRProp
 
     float theta = dot(lightDir, normalize(-light.direction.xyz));
     float epsilon = light.cutOff.x - light.cutOff.y;
-    float intensity = clamp((theta - light.cutOff.y) / epsilon, 0.0, 1.0);
+    float intensity = max(clamp((theta - light.cutOff.y) / epsilon, 0.0, 1.0), 1e-4);
 
     vec3 outgoingRadiance = calculateOutgoingRadiance(normal, viewDir, lightDir, attenuation, F0, PBRData, light);
     return outgoingRadiance * intensity;// * (1.0 - shadow)
@@ -260,14 +274,14 @@ float GeometrySmith(float normalDotViewDir, float normalDotLightDir, float rough
 PBRProperties getPBRProperties(vec2 newTexCoord) {
     PBRProperties PBRData;
     if (hasTexture(ALBEDO)){
-        PBRData.albedo = texture(albedoTex, vec3(newTexCoord,0)).rgb;
+        PBRData.albedo = texture(albedoTex, vec3(newTexCoord, 0)).rgb;
     }
     else {
         PBRData.albedo = vec3(0.0f);
     }
     if (hasTexture(METALLIC_ROUGHNESS)){
-        vec4 metallicRoughness = texture(metallicRoughnessTex, vec3(newTexCoord,0));
-        PBRData.roughness = metallicRoughness.g;
+        vec4 metallicRoughness = texture(metallicRoughnessTex, vec3(newTexCoord, 0));
+        PBRData.roughness = clamp(metallicRoughness.g, 0.04, 1.0);
         PBRData.metallic = metallicRoughness.b;
     }
     else {
@@ -275,7 +289,7 @@ PBRProperties getPBRProperties(vec2 newTexCoord) {
         PBRData.metallic = 0.0f;
     }
     if (hasTexture(AMBIENT_OCCLUSION)) {
-        PBRData.ao = texture(ambientOcclusionTex, vec3(newTexCoord,0)).r;
+        PBRData.ao = texture(ambientOcclusionTex, vec3(newTexCoord, 0)).r;
     } else {
         PBRData.ao = 1.0;
     }
@@ -376,7 +390,7 @@ vec2 parallaxOcclusionMapping(vec2 texCoord, vec3 viewDirTangentSpace, vec2 dx, 
     // fetch original texture values
     vec2 currentTexCoord = texCoord;
     float currentLayerDepth = 0.0f;
-    float currentDisplacement = 1.0 - textureGrad(displacementTex, vec3(currentTexCoord,0), dx, dy).r;
+    float currentDisplacement = 1.0 - textureGrad(displacementTex, vec3(currentTexCoord, 0), dx, dy).r;
 
     // remember previous step
     vec2 prevTexCoord = currentTexCoord;
@@ -394,7 +408,7 @@ vec2 parallaxOcclusionMapping(vec2 texCoord, vec3 viewDirTangentSpace, vec2 dx, 
 
         // shift texture coordinates
         currentTexCoord -= deltaTexCoords;
-        currentDisplacement = 1.0 - textureGrad(displacementTex, vec3(currentTexCoord,0), dx, dy).r;
+        currentDisplacement = 1.0 - textureGrad(displacementTex, vec3(currentTexCoord, 0), dx, dy).r;
         currentLayerDepth += layerDepth;
     }
 
@@ -417,7 +431,7 @@ vec2 parallaxOcclusionMapping(vec2 texCoord, vec3 viewDirTangentSpace, vec2 dx, 
         prevDisplacement = currentDisplacement;
 
         currentTexCoord -= fineDeltaTexCoords;
-        currentDisplacement = 1.0 - textureGrad(displacementTex, vec3(currentTexCoord,0), dx, dy).r;
+        currentDisplacement = 1.0 - textureGrad(displacementTex, vec3(currentTexCoord, 0), dx, dy).r;
         currentLayerDepth += fineLayerDepth;
     }
 

@@ -32,7 +32,7 @@ namespace Kita {
         auto& renderer = Engine::getEngine()->getRenderer();
 
         if (m_shaderAssetID == AssetManager::INVALID_ASSET_ID) {
-            m_shaderAssetID = assetManager.getOrCreateAsset<Shader>(AssetKey{"KitaPostProcessVertex.glsl", "KitaEnvironmentFragment.glsl"}, {}, std::vector{Shader::vert(), Shader::frag()}).id;
+            m_shaderAssetID = assetManager.getOrCreateAsset<Shader>(AssetKey{"KitaFullscreenQuadVertex.glsl", "KitaEnvironmentFragment.glsl"}, {}, std::vector{Shader::vert(), Shader::frag()}).id;
         }
 
         if (m_environmentUBO == nullptr) {

@@ -65,7 +65,8 @@ namespace Kita {
         unsigned int getProgram() const;
         static std::unique_ptr<Shader> createPtr();
 
-        void setTextureUniforms();
+        void setTextureUniform(std::string_view location, int value);
+        void markTextureUniformAsSet();
 
         virtual std::expected<void, ShaderError> createShader(std::vector<std::filesystem::path> shaderPaths, std::vector<ShaderInfoInput> shaderInfos) = 0;
 

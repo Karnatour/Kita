@@ -8,18 +8,22 @@
 #include "../Core/Engine.h"
 #include "../Renderer/Scene/ECS/Components/Components.h"
 #include "../Renderer/Scene/ECS/Components/RenderTags.h"
+#include "../Renderer/Scene/ECS/Systems/SkyboxSystem.h"
 
 namespace Kita {
     namespace {
-        std::pair<MaterialComponent::MaterialType, glm::vec4> getMaterialType(const aiMaterial* aiMaterial) {
+        std::pair<MaterialComponent::MaterialType, MaterialComponent::MaterialFactors> getMaterialTypeFactors(const aiMaterial* aiMaterial) {
             aiColor4D baseColor(1.0f, 1.0f, 1.0f, 1.0f);
             if (aiMaterial->Get(AI_MATKEY_BASE_COLOR, baseColor) != AI_SUCCESS) {
-                aiMaterial->Get(AI_MATKEY_COLOR_DIFFUSE, baseColor); // non-glTF fallback
-                float opacity = 1.0f;
-                if (aiMaterial->Get(AI_MATKEY_OPACITY, opacity) == AI_SUCCESS) {
-                    baseColor.a = opacity;
-                }
+                // non-glTF fallback
+                aiMaterial->Get(AI_MATKEY_COLOR_DIFFUSE, baseColor);
+                aiMaterial->Get(AI_MATKEY_OPACITY, baseColor.a);
             }
+
+            float metallic = 0.0f;
+            float roughness = 1.0f;
+            aiMaterial->Get(AI_MATKEY_METALLIC_FACTOR, metallic);
+            aiMaterial->Get(AI_MATKEY_ROUGHNESS_FACTOR, roughness);
 
             auto materialType = MaterialComponent::MaterialType::OPAQUE;
             if (aiString alphaMode; aiMaterial->Get(AI_MATKEY_GLTF_ALPHAMODE, alphaMode) == AI_SUCCESS) {
@@ -34,7 +38,12 @@ namespace Kita {
                 materialType = MaterialComponent::MaterialType::CUTOUT;
             }
 
-            return std::make_pair(materialType, glm::vec4(baseColor.r, baseColor.g, baseColor.b, baseColor.a));
+            MaterialComponent::MaterialFactors factors;
+            factors.baseColorFactor = glm::vec4(baseColor.r, baseColor.g, baseColor.b, baseColor.a);
+            factors.baseMetallicFactor = metallic;
+            factors.baseRoughnessFactor = roughness;
+
+            return std::make_pair(materialType, factors);
         }
     }
 
@@ -104,15 +113,16 @@ namespace Kita {
         for (unsigned int materialIndex = 0; materialIndex < aiScene->mNumMaterials; ++materialIndex) {
             const aiMaterial* aiMaterial = aiScene->mMaterials[materialIndex];
             KITA_ENGINE_INFO("[AssetImporter] Starting import of material: {}", aiMaterial->GetName().C_Str());
-            auto& [shaderID, albedoTexID, metallicRoughnessTexID, normalTexID, displacementTexID, ambientOcclusionTexID, opacityTexID, baseColorFactor, materialType] = materials[materialIndex];
+            auto& [shaderID, albedoTexID, metallicRoughnessTexID, normalTexID, displacementTexID, ambientOcclusionTexID, opacityTexID, materialFactors, materialType] = materials[materialIndex];
 
-            auto [newMaterialType, newBaseColorFactor] = getMaterialType(aiMaterial);
+            auto [newMaterialType, newMaterialFactors] = getMaterialTypeFactors(aiMaterial);
             materialType = newMaterialType;
-            baseColorFactor = newBaseColorFactor;
+            materialFactors = newMaterialFactors;
             if (newMaterialType == MaterialComponent::MaterialType::TRANSPARENT) {
                 shaderID = Engine::getEngine()->getAssetManager().getOrCreateAsset<Shader>(
                     AssetKey{"KitaDefaultVertex.glsl", "KitaDefaultFragmentTransparent.glsl"}, {},
-                    std::vector{Shader::vert(), Shader::frag({Shader::define("MAX_CASCADES", std::to_string(DirectionalShadowProperties::MAX_CASCADES))})}).id;
+                    std::vector{Shader::vert(),
+                                Shader::frag({Shader::define("MAX_CASCADES", std::to_string(DirectionalShadowProperties::MAX_CASCADES)), Shader::define("MAX_REFLECTION_LOD", std::to_string(SkyboxSystem::PREFILTER_MIPMAP_LEVELS - 1))})}).id;
             }
 
             if (auto albedoTexture = importTexture(aiTextureType_BASE_COLOR, *aiMaterial, path).or_else([&]() { return importTexture(aiTextureType_DIFFUSE, *aiMaterial, path); })) {

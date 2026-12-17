@@ -38,11 +38,18 @@ namespace Kita {
                 true, 1);
             convertSkyboxTextureToCubemap(*skyboxComponent); //TODO Release skybox texture
             convertCubemapToIrradiance(*skyboxComponent);
+            convertCubemapToPrefilter(*skyboxComponent);
+        }
+
+        if (m_BRDFLookUpTableFBO == nullptr) {
+            m_BRDFLookUpTableFBO = m_BRDFLookUpTableFBO->createPtr(std::nullopt, {});
+            createBRDFLookUpTableTexture(*skyboxComponent);
         }
 
         if (m_skyboxTextureID != skyboxComponent->skyboxID) {
             convertSkyboxTextureToCubemap(*skyboxComponent);
             convertCubemapToIrradiance(*skyboxComponent);
+            convertCubemapToPrefilter(*skyboxComponent);
         }
 
         renderer.getMainFramebuffer().bind();
@@ -59,6 +66,9 @@ namespace Kita {
     }
 
     void SkyboxSystem::convertSkyboxTextureToCubemap(SkyboxComponent& skyboxComponent) {
+        const auto debugScope = DebugScope::createPtr();
+        debugScope->scope("Skybox texture to cubemap");
+
         auto& renderer = Engine::getEngine()->getRenderer();
         auto& assetManager = Engine::getEngine()->getAssetManager();
 
@@ -81,7 +91,7 @@ namespace Kita {
 
         const std::vector<glm::mat4> captureViews = CubemapUtil::getCubemapCaptureViews();
         for (int i = 0; i < 6; ++i) {
-            m_cubemapCaptureFBO->attachCubemapFace(cubemapTexture, i);
+            m_cubemapCaptureFBO->attachCubemapFace(cubemapTexture, i, 0);
 
             builderShader.setUniformMat4("view", captureViews[i]);
 
@@ -94,6 +104,9 @@ namespace Kita {
     }
 
     void SkyboxSystem::convertCubemapToIrradiance(SkyboxComponent& skyboxComponent) {
+        const auto debugScope = DebugScope::createPtr();
+        debugScope->scope("Cubemap to irradiance");
+
         auto& renderer = Engine::getEngine()->getRenderer();
         auto& assetManager = Engine::getEngine()->getAssetManager();
 
@@ -114,7 +127,7 @@ namespace Kita {
 
         const std::vector<glm::mat4> captureViews = CubemapUtil::getCubemapCaptureViews();
         for (int i = 0; i < 6; ++i) {
-            m_cubemapCaptureFBO->attachCubemapFace(irradianceCubemapTexture, i);
+            m_cubemapCaptureFBO->attachCubemapFace(irradianceCubemapTexture, i, 0);
 
             convertShader.setUniformMat4("view", captureViews[i]);
 
@@ -123,6 +136,71 @@ namespace Kita {
         }
 
         m_cubemapCaptureFBO->unbind();
+        renderer.restoreViewport();
+    }
+
+    void SkyboxSystem::convertCubemapToPrefilter(SkyboxComponent& skyboxComponent) {
+        const auto debugScope = DebugScope::createPtr();
+        debugScope->scope("Cubemap to prefilter");
+
+        auto& renderer = Engine::getEngine()->getRenderer();
+        auto& assetManager = Engine::getEngine()->getAssetManager();
+
+        if (skyboxComponent.prefilterCubemapID == AssetManager::INVALID_ASSET_ID) {
+            skyboxComponent.prefilterCubemapID = assetManager.getOrCreateAsset<Texture>(AssetKey{"Kita::SkyboxSystem::PrefilterCubemap"}, {}, Texture::TextureType::PREFILTER, PREFILTER_RES).id;
+        }
+
+        auto& inputCubemapTexture = assetManager.getAsset<Texture>(skyboxComponent.cubemapID);
+        auto& prefilterCubemapTexture = assetManager.getAsset<Texture>(skyboxComponent.prefilterCubemapID);
+        prefilterCubemapTexture.generateMipmaps(0, PREFILTER_MIPMAP_LEVELS - 1);
+
+        auto& prefilterShader = assetManager.getAsset<Shader>(m_skyboxBuilderPrefilterShaderID);
+        prefilterShader.bind();
+        prefilterShader.setUniformMat4("projection", CubemapUtil::getCubemapCaptureProjection());
+        prefilterShader.setUniformFloat("cubemapResolution", static_cast<float>(CUBEMAP_FACE_RES.first));
+
+        const std::vector<glm::mat4> captureViews = CubemapUtil::getCubemapCaptureViews();
+
+        m_cubemapCaptureFBO->bind();
+        for (unsigned int mipmapLevel = 0; mipmapLevel < PREFILTER_MIPMAP_LEVELS; ++mipmapLevel) {
+            const auto newResolution = std::make_pair(PREFILTER_RES.first >> mipmapLevel, PREFILTER_RES.second >> mipmapLevel);
+
+            m_cubemapCaptureFBO->resize(newResolution);
+            renderer.setViewport(newResolution, false);
+
+            const float roughness = static_cast<float>(mipmapLevel) / static_cast<float>(PREFILTER_MIPMAP_LEVELS - 1);
+            prefilterShader.setUniformFloat("roughness", roughness);
+
+            for (int i = 0; i < 6; ++i) {
+                m_cubemapCaptureFBO->attachCubemapFace(prefilterCubemapTexture, i, mipmapLevel);
+
+                prefilterShader.setUniformMat4("view", captureViews[i]);
+
+                renderer.clearBit({{ClearBit::COLOR, ClearBit::DEPTH}});
+                renderer.renderMesh(assetManager.getAsset<Mesh>(AssetKey{Geometry::getCubeKey()}), prefilterShader, glm::mat4(1.0f), {{&inputCubemapTexture}});
+            }
+        }
+
+        m_cubemapCaptureFBO->unbind();
+        renderer.restoreViewport();
+    }
+
+    void SkyboxSystem::createBRDFLookUpTableTexture(SkyboxComponent& skyboxComponent) {
+        auto& renderer = Engine::getEngine()->getRenderer();
+        auto& assetManager = Engine::getEngine()->getAssetManager();
+
+        if (skyboxComponent.brdfLookUpTableID == AssetManager::INVALID_ASSET_ID) {
+            skyboxComponent.brdfLookUpTableID = assetManager.getOrCreateAsset<Texture>(AssetKey{"Kita::SkyboxSystem::BRDFLookUpTable"}, {}, Texture::TextureType::BRDF_LUT, BRDF_LUT_RES,
+                                                                                       Texture::TextureFormat::RG16F, Texture::TextureWrap::CLAMP_TO_EDGE, Texture::TextureFilter::LINEAR).id;
+        }
+        m_BRDFLookUpTableFBO->attachExternalTexture(BuffType::COLOR, assetManager.getAsset<Texture>(skyboxComponent.brdfLookUpTableID));
+
+        m_BRDFLookUpTableFBO->bind();
+        renderer.setViewport(BRDF_LUT_RES, false);
+        renderer.clearBit({{ClearBit::COLOR, ClearBit::DEPTH}});
+        renderer.renderMesh(assetManager.getAsset<Mesh>(AssetKey{Geometry::getQuadKey()}), assetManager.getAsset<Shader>(m_BRDFLookUpTableShaderID), glm::mat4(1.0f));
+
+        m_BRDFLookUpTableFBO->unbind();
         renderer.restoreViewport();
     }
 
@@ -137,6 +215,13 @@ namespace Kita {
         }
         if (m_skyboxRenderShaderID == AssetManager::INVALID_ASSET_ID) {
             m_skyboxRenderShaderID = assetManager.getOrCreateAsset<Shader>(AssetKey{"KitaSkyboxRenderVertex.glsl", "KitaSkyboxRenderFragment.glsl"}, {}, std::vector{Shader::vert(), Shader::frag()}).id;
+        }
+        if (m_skyboxBuilderPrefilterShaderID == AssetManager::INVALID_ASSET_ID) {
+            m_skyboxBuilderPrefilterShaderID = assetManager.getOrCreateAsset<Shader>(AssetKey{"KitaSkyboxBuilderVertex.glsl", "KitaSkyboxBuilderPrefilterFragment.glsl"}, {}, std::vector{Shader::vert(), Shader::frag()}).id;
+        }
+
+        if (m_BRDFLookUpTableShaderID == AssetManager::INVALID_ASSET_ID) {
+            m_BRDFLookUpTableShaderID = assetManager.getOrCreateAsset<Shader>(AssetKey{"KitaFullscreenQuadVertex.glsl", "KitaSkyboxBRDFLookUpTable.glsl"}, {}, std::vector{Shader::vert(), Shader::frag()}).id;
         }
     }
 } // Kita

@@ -21,24 +21,14 @@ namespace Kita {
         }
     }
 
-    void Shader::setTextureUniforms() {
+    void Shader::setTextureUniform(const std::string_view location, const int value) {
         if (!m_textureUniformsSet) {
-            setUniformInt("albedoTex", 0);
-            setUniformInt("metallicRoughnessTex", 1);
-            setUniformInt("cubemapTex", 2);
-            setUniformInt("colorTex", 3);
-            setUniformInt("depthTex", 4);
-            setUniformInt("stencilTex", 5);
-            setUniformInt("skyboxTex", 6);
-            setUniformInt("normalTex", 7);
-            setUniformInt("depthTexArray", 8);
-            setUniformInt("displacementTex", 9);
-            setUniformInt("ambientOcclusionTex", 10);
-            setUniformInt("opacityTex", 11);
-            setUniformInt("accumTex", 12);
-            setUniformInt("revealTex", 13);
-            m_textureUniformsSet = true;
+            setUniformInt(location, value);
         }
+    }
+
+    void Shader::markTextureUniformAsSet() {
+        m_textureUniformsSet = true;
     }
 
     std::span<const Shader::ShaderInfo> Shader::getShadersInfo() const {

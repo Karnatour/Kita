@@ -8,7 +8,7 @@ namespace Kita {
         ~GLFrameBuffer() override;
         void bind() override;
         void unbind() override;
-        void attachCubemapFace(const Texture& cubemapTexture, int faceIndex) override;
+        void attachCubemapFace(const Texture& cubemapTexture, int faceIndex, unsigned int mipmapLevel) override;
         void attachExternalTexture(BuffType bufferType, const Texture& texture) override;
         void resize(const std::pair<int, int>& newResolution) override;
         void clear(BuffType type, size_t target, const glm::vec4& value) override;
@@ -16,7 +16,8 @@ namespace Kita {
     private:
         void createAndAttachAttachments();
         void createAndAttachRenderBuffer(BuffType bufferType);
-        void createAndAttachTexture(BuffType bufferType, bool highPrecision, std::optional<Texture::TextureFormat> format, std::optional<Texture::TextureType> textureType);
+        void createAndAttachTexture(BuffType bufferType, bool highPrecision, std::optional<Texture::TextureFormat> format, std::optional<Texture::TextureType> textureType, std::optional<Texture::TextureWrap> textureWrap,
+                                    std::optional<Texture::TextureFilter> textureFilter);
         void destroyAttachments();
         void verifyBuild();
     };

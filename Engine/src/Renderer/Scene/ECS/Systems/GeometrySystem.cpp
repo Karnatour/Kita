@@ -27,6 +27,8 @@ namespace Kita {
         renderer.getMainFramebuffer().bind();
 
         m_skyboxTexture = &Engine::getEngine()->getAssetManager().getAsset<Texture>(m_scene.contextGet<SkyboxComponent>()->skyboxID);
+        m_prefilterTexture = &Engine::getEngine()->getAssetManager().getAsset<Texture>(m_scene.contextGet<SkyboxComponent>()->prefilterCubemapID);
+        m_brdfLookUpTableTexture = &Engine::getEngine()->getAssetManager().getAsset<Texture>(m_scene.contextGet<SkyboxComponent>()->brdfLookUpTableID);
         if (const auto* directionalShadowComponent = m_scene.contextGet<DirectionalShadowComponent>()) {
             m_directionalShadowTexture = directionalShadowComponent->properties.texture;
         }
@@ -78,8 +80,8 @@ namespace Kita {
             m_transparentFBO = FrameBuffer::createPtr(
                 renderer.getViewport(),
                 {
-                    FrameBuffer::AttachInfo{.bufT = BuffType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE, .format = Texture::TextureFormat::RGBA16F, .textureType = Texture::TextureType::ACCUMULATION},
-                    FrameBuffer::AttachInfo{.bufT = BuffType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE, .format = Texture::TextureFormat::R8, .textureType = Texture::TextureType::REVEALAGE}
+                    FrameBuffer::AttachInfo{.bufT = BuffType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE, .format = Texture::TextureFormat::RGBA16F, .type = Texture::TextureType::ACCUMULATION},
+                    FrameBuffer::AttachInfo{.bufT = BuffType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE, .format = Texture::TextureFormat::R8, .type = Texture::TextureType::REVEALAGE}
                 });
             m_transparentFBO->attachExternalTexture(BuffType::DEPTH, *renderer.getMainFramebuffer().getDepthTexture());
         }
@@ -126,9 +128,9 @@ namespace Kita {
         renderer.enableBufferWrite(BuffType::DEPTH);
     }
 
-    std::array<Texture*, 9> GeometrySystem::fetchTextures(const AssetManager& assetManager, const MaterialComponent& materialCmp) const {
+    std::array<Texture*, 11> GeometrySystem::fetchTextures(const AssetManager& assetManager, const MaterialComponent& materialCmp) const {
         KITA_ENGINE_PROFILE("Texture fetch");
-        std::array<Texture*, 9> textures = {};
+        std::array<Texture*, 11> textures = {};
 
         if (materialCmp.albedoTextureID != AssetManager::INVALID_ASSET_ID) {
             textures[0] = &assetManager.getAsset<Texture>(materialCmp.albedoTextureID);
@@ -157,6 +159,10 @@ namespace Kita {
         textures[7] = m_skyboxTexture;
 
         textures[8] = m_directionalShadowTexture;
+
+        textures[9] = m_prefilterTexture;
+
+        textures[10] = m_brdfLookUpTableTexture;
 
         return textures;
     }

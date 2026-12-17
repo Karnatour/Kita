@@ -6,7 +6,7 @@
 #include "../Renderer/Scene/ECS/Components/TransformationComponent.h"
 
 namespace Kita {
-    //TODO baseColorFactor save
+    //TODO MaterialFactors save
     class KITAENGINE_API KAsset {
     public:
         static inline const std::filesystem::path BAKED_PREFIX = "../assets/baked";

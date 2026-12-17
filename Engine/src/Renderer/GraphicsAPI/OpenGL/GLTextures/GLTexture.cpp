@@ -69,14 +69,20 @@ namespace Kita {
         }
     }
 
-    std::expected<void, Texture::TextureError> GLTexture::createTexture(std::vector<std::filesystem::path> texturePaths, const TextureType textureType, const std::optional<std::pair<int, int>> resolution, const std::optional<TextureFormat> format) {
+    std::expected<void, Texture::TextureError> GLTexture::createTexture(std::vector<std::filesystem::path> texturePaths, const TextureType textureType, const std::optional<std::pair<int, int>> resolution, const std::optional<TextureFormat> format,
+                                                                        const std::optional<TextureWrap> wrap, const std::optional<TextureFilter> filter) {
         m_paths = std::move(texturePaths);
         m_textureType = textureType;
+        if (resolution.has_value()) {
+            m_width = resolution->first;
+            m_height = resolution->second;
+        }
 
         switch (textureType) {
             case TextureType::NONE:
                 KITA_ENGINE_ASSERT(false, "TextureType::NONE is not a valid selection");
             case TextureType::CUBEMAP:
+            case TextureType::PREFILTER:
                 return createCubemapTexture(resolution.value());
             case TextureType::SKYBOX:
                 return createSkyboxTexture();
@@ -96,6 +102,7 @@ namespace Kita {
             case TextureType::OPACITY:
             case TextureType::ACCUMULATION:
             case TextureType::REVEALAGE:
+            case TextureType::BRDF_LUT:
                 break;
         }
 
@@ -113,10 +120,13 @@ namespace Kita {
             return result;
         }
 
-        const int levels = static_cast<int>(std::floor(std::log2(std::max(m_width, m_height))) + 1);
+        int levels = 1;
+        if (m_textureType != TextureType::ACCUMULATION && m_textureType != TextureType::REVEALAGE && m_textureType != TextureType::BRDF_LUT) {
+            levels = static_cast<int>(std::floor(std::log2(std::max(m_width, m_height))) + 1);
+        }
         const bool useSRGB = (textureType == TextureType::ALBEDO || textureType == TextureType::COLOR);
 
-        const GLenum internalFormat = getInternalFormat(useSRGB);
+        const GLenum internalFormat = format.has_value() ? convertTextureFormatToGL(format.value()) : getInternalFormat(useSRGB);
         if (m_paths.size() == 1) {
             glCreateTextures(GL_TEXTURE_2D, 1, &m_texture);
             glTextureStorage2D(m_texture, levels, internalFormat, m_width, m_height);
@@ -127,37 +137,14 @@ namespace Kita {
 
         glObjectLabel(GL_TEXTURE, m_texture, -1, m_paths.front().string().c_str());
 
-        glTextureParameteri(m_texture, GL_TEXTURE_WRAP_S, GL_REPEAT);
-        glTextureParameteri(m_texture, GL_TEXTURE_WRAP_T, GL_REPEAT);
-        glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        setTextureWrap(wrap.value_or(TextureWrap::REPEAT));
+        setTextureFilter(filter.value_or(TextureFilter::LINEAR));
 
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
-        const GLenum textureFormat = format.has_value() ? convertTextureFormatToGL(format.value()) : getTextureFormat();
-        const GLenum pixelType = m_highPrecision ? GL_UNSIGNED_SHORT : GL_UNSIGNED_BYTE;
-
-        for (size_t i = 0; i < m_paths.size(); ++i) {
-            auto& path = m_paths.at(i);
-
-            const std::string fullPath = (AssetManager::TEXTURE_PREFIX / path.string()).string();
-
-            const void* pixels = nullptr;
-            int unused_w, unused_h, unused_ch; // stb_image would otherwise crash
-            if (m_highPrecision) {
-                pixels = stbi_load_16(fullPath.c_str(), &unused_w, &unused_h, &unused_ch, 0);
-            } else {
-                pixels = stbi_load(fullPath.c_str(), &unused_w, &unused_h, &unused_ch, 0);
-            }
-
-            if (!pixels) {
-                return std::unexpected(TextureError{.code = TextureErrorCode::FILE, .errorStr = path.string()});
-            }
-
-            if (m_paths.size() == 1) {
-                glTextureSubImage2D(m_texture, 0, 0, 0, m_width, m_height, textureFormat, pixelType, pixels);
-            } else {
-                glTextureSubImage3D(m_texture, 0, 0, 0, static_cast<GLint>(i), m_width, m_height, 1, textureFormat, pixelType, pixels);
+        if (!AssetKey::hasKitaPrefix(m_paths)) {
+            if (auto result = createSubImagesAndLoadPixels(); !result) {
+                return result;
             }
         }
 
@@ -171,68 +158,20 @@ namespace Kita {
         return {};
     }
 
-    std::expected<void, Texture::TextureError> GLTexture::createSkyboxTexture() {
-        stbi_set_flip_vertically_on_load(true);
-
-        if (m_paths.size() != 1) {
-            return std::unexpected(TextureError({.code = TextureErrorCode::UNSUPPORTED_TEXTURE_ARRAY_FOR_TYPE, .errorStr = m_paths.front().string()}));
-        }
-
-        float* image = stbi_loadf((AssetManager::TEXTURE_PREFIX / m_paths.front()).string().c_str(), &m_width, &m_height, &m_channels, 0);
-        if (!image) {
-            return std::unexpected(TextureError{.code = TextureErrorCode::FILE, .errorStr = m_paths.front().string()});
-        }
-
+    void GLTexture::createBufferTypeTexture(const std::pair<int, int> resolution, const BuffType bufferType, const bool highPrecision, const std::optional<TextureFormat> format, const std::optional<TextureType> textureType,
+                                            const std::optional<TextureWrap> wrap, const std::optional<TextureFilter> filter) {
         glCreateTextures(GL_TEXTURE_2D, 1, &m_texture);
-
-        glTextureParameteri(m_texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTextureParameteri(m_texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-        glTextureStorage2D(m_texture, 1, GL_RGB32F, m_width, m_height);
-        glTextureSubImage2D(m_texture, 0, 0, 0, m_width, m_height, GL_RGB, GL_FLOAT, image);
-
-        stbi_image_free(image);
-
-        return {};
-    }
-
-    std::expected<void, Texture::TextureError> GLTexture::createCubemapTexture(const std::pair<int, int>& resolution) {
-        m_width = resolution.first;
-        m_height = resolution.second;
-        glCreateTextures(GL_TEXTURE_CUBE_MAP, 1, &m_texture);
-
-        glTextureParameteri(m_texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTextureParameteri(m_texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTextureParameteri(m_texture, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
-        glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-        const int levels = static_cast<int>(std::floor(std::log2(std::max(m_width, m_height))) + 1);
-        glTextureStorage2D(m_texture, levels, GL_RGB32F, resolution.first, resolution.second);
-
-        return {};
-    }
-
-    void GLTexture::createBufferTypeTexture(const std::pair<int, int> resolution, const BuffType bufferType, const bool highPrecision, const std::optional<TextureFormat> format, const std::optional<TextureType> textureType) {
-        glCreateTextures(GL_TEXTURE_2D, 1, &m_texture);
-        glTextureParameteri(m_texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
-        glTextureParameteri(m_texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
-        constexpr float borderColor[] = {0.0f, 0.0f, 0.0f, 0.0f};
-        glTextureParameterfv(m_texture, GL_TEXTURE_BORDER_COLOR, borderColor);
+        setTextureWrap(wrap.value_or(TextureWrap::CLAMP_TO_BORDER));
 
         switch (bufferType) {
             case BuffType::COLOR:
                 m_textureType = TextureType::COLOR;
-                glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-                glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                setTextureFilter(filter.value_or(TextureFilter::LINEAR));
                 glTextureStorage2D(m_texture, 1, format.has_value() ? convertTextureFormatToGL(format.value()) : (highPrecision ? GL_RGBA32F : GL_RGBA8), resolution.first, resolution.second);
                 break;
             case BuffType::DEPTH:
                 m_textureType = TextureType::DEPTH;
-                glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-                glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                setTextureFilter(filter.value_or(TextureFilter::NEAREST));
                 glTextureStorage2D(m_texture, 1, format.has_value() ? convertTextureFormatToGL(format.value()) : (highPrecision ? GL_DEPTH32F_STENCIL8 : GL_DEPTH24_STENCIL8), resolution.first, resolution.second);
                 break;
             default:
@@ -282,17 +221,60 @@ namespace Kita {
         glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     }
 
+    void GLTexture::generateMipmaps(const int base, const int max) {
+        glTextureParameteri(m_texture, GL_TEXTURE_BASE_LEVEL, base);
+        glTextureParameteri(m_texture, GL_TEXTURE_MAX_LEVEL, max);
+        glGenerateTextureMipmap(m_texture);
+        glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    }
+
     void GLTexture::destroy() {
         glDeleteTextures(1, &m_texture);
         m_texture = 0;
     }
 
+    std::expected<void, Texture::TextureError> GLTexture::createSubImagesAndLoadPixels() {
+        const GLenum textureFormat = getTextureFormat();
+        const GLenum pixelType = m_highPrecision ? GL_UNSIGNED_SHORT : GL_UNSIGNED_BYTE;
+
+        for (size_t i = 0; i < m_paths.size(); ++i) {
+            auto& path = m_paths.at(i);
+
+            const std::string fullPath = (AssetManager::TEXTURE_PREFIX / path.string()).string();
+
+            const void* pixels = nullptr;
+            int unused_w, unused_h, unused_ch; // stb_image would otherwise crash
+            if (m_highPrecision) {
+                pixels = stbi_load_16(fullPath.c_str(), &unused_w, &unused_h, &unused_ch, 0);
+            } else {
+                pixels = stbi_load(fullPath.c_str(), &unused_w, &unused_h, &unused_ch, 0);
+            }
+
+            if (!pixels) {
+                return std::unexpected(TextureError{.code = TextureErrorCode::FILE, .errorStr = path.string()});
+            }
+
+            if (m_paths.size() == 1) {
+                glTextureSubImage2D(m_texture, 0, 0, 0, m_width, m_height, textureFormat, pixelType, pixels);
+            } else {
+                glTextureSubImage3D(m_texture, 0, 0, 0, static_cast<GLint>(i), m_width, m_height, 1, textureFormat, pixelType, pixels);
+            }
+        }
+        return {};
+    }
+
     std::expected<void, Texture::TextureError> GLTexture::setTexturesInformation() {
+        bool kitaPrefix = true;
         int previousNumberOfChannels = -1, previousWidth = -1, previousHeight = -1;
 
         for (size_t i = 0; i < m_paths.size(); ++i) {
             int numberOfChannels = 0, width = 0, height = 0;
             const auto& path = m_paths.at(i);
+
+            if (path.string().starts_with("Kita::")) {
+                continue;
+            }
+            kitaPrefix = false;
 
             const std::string fullPath = (AssetManager::TEXTURE_PREFIX / path.string()).string();
 
@@ -309,6 +291,11 @@ namespace Kita {
             previousHeight = height;
         }
 
+        // Return early if the texture has KitaPrefix
+        if (kitaPrefix) {
+            return {};
+        }
+
         if (previousNumberOfChannels == -1 || previousWidth == -1 || previousHeight == -1) {
             return std::unexpected(TextureError{.code = TextureErrorCode::EMPTY, .errorStr = std::string(magic_enum::enum_name(m_textureType))});
         }
@@ -318,38 +305,6 @@ namespace Kita {
         m_width = previousWidth;
 
         return {};
-    }
-
-    GLenum GLTexture::getInternalFormat(const bool useSRGB) const {
-        switch (m_channels) {
-            case 1:
-                return m_highPrecision ? GL_R16 : GL_R8;
-            case 2:
-                return m_highPrecision ? GL_RG16 : GL_RG8;
-            case 3:
-                return m_highPrecision ? GL_RGB16 : (useSRGB ? GL_SRGB8 : GL_RGB8);
-            case 4:
-                return m_highPrecision ? GL_RGBA16 : (useSRGB ? GL_SRGB8_ALPHA8 : GL_RGBA8);
-            default:
-                KITA_ENGINE_ASSERT(false, "[GLTexture] Unsupported number of channels while getting internalFormat");
-                return GL_NONE;
-        }
-    }
-
-    GLenum GLTexture::getTextureFormat() const {
-        switch (m_channels) {
-            case 1:
-                return GL_RED;
-            case 2:
-                return GL_RG;
-            case 3:
-                return GL_RGB;
-            case 4:
-                return GL_RGBA;
-            default:
-                KITA_ENGINE_ASSERT(false, "[GLTexture] Unsupported number of channels while getting textureFormat");
-                return GL_NONE;
-        }
     }
 
     std::expected<void, Texture::TextureError> GLTexture::loadDDSTexture() {
@@ -406,5 +361,121 @@ namespace Kita {
         }
 
         return {};
+    }
+
+    std::expected<void, Texture::TextureError> GLTexture::createSkyboxTexture() {
+        stbi_set_flip_vertically_on_load(true);
+
+        if (m_paths.size() != 1) {
+            return std::unexpected(TextureError({.code = TextureErrorCode::UNSUPPORTED_TEXTURE_ARRAY_FOR_TYPE, .errorStr = m_paths.front().string()}));
+        }
+
+        float* image = stbi_loadf((AssetManager::TEXTURE_PREFIX / m_paths.front()).string().c_str(), &m_width, &m_height, &m_channels, 0);
+        if (!image) {
+            return std::unexpected(TextureError{.code = TextureErrorCode::FILE, .errorStr = m_paths.front().string()});
+        }
+
+        glCreateTextures(GL_TEXTURE_2D, 1, &m_texture);
+
+        glTextureParameteri(m_texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(m_texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+        glTextureStorage2D(m_texture, 1, GL_RGB32F, m_width, m_height);
+        glTextureSubImage2D(m_texture, 0, 0, 0, m_width, m_height, GL_RGB, GL_FLOAT, image);
+
+        stbi_image_free(image);
+
+        return {};
+    }
+
+    std::expected<void, Texture::TextureError> GLTexture::createCubemapTexture(const std::pair<int, int>& resolution) {
+        m_width = resolution.first;
+        m_height = resolution.second;
+        glCreateTextures(GL_TEXTURE_CUBE_MAP, 1, &m_texture);
+
+        glTextureParameteri(m_texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(m_texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(m_texture, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+        const int levels = static_cast<int>(std::floor(std::log2(std::max(m_width, m_height))) + 1);
+        glTextureStorage2D(m_texture, levels, GL_RGB32F, resolution.first, resolution.second);
+
+        return {};
+    }
+
+    GLenum GLTexture::getInternalFormat(const bool useSRGB) const {
+        switch (m_channels) {
+            case 1:
+                return m_highPrecision ? GL_R16 : GL_R8;
+            case 2:
+                return m_highPrecision ? GL_RG16 : GL_RG8;
+            case 3:
+                return m_highPrecision ? GL_RGB16 : (useSRGB ? GL_SRGB8 : GL_RGB8);
+            case 4:
+                return m_highPrecision ? GL_RGBA16 : (useSRGB ? GL_SRGB8_ALPHA8 : GL_RGBA8);
+            default:
+                KITA_ENGINE_ASSERT(false, "[GLTexture] Unsupported number of channels while getting internalFormat");
+                return GL_NONE;
+        }
+    }
+
+    GLenum GLTexture::getTextureFormat() const {
+        switch (m_channels) {
+            case 1:
+                return GL_RED;
+            case 2:
+                return GL_RG;
+            case 3:
+                return GL_RGB;
+            case 4:
+                return GL_RGBA;
+            default:
+                KITA_ENGINE_ASSERT(false, "[GLTexture] Unsupported number of channels while getting textureFormat");
+                return GL_NONE;
+        }
+    }
+
+    void GLTexture::setTextureWrap(const TextureWrap wrap) {
+        m_textureWrap = wrap;
+        constexpr float borderColor[] = {0.0f, 0.0f, 0.0f, 0.0f};
+
+        switch (m_textureWrap) {
+            case TextureWrap::CLAMP_TO_EDGE:
+                glTextureParameteri(m_texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                glTextureParameteri(m_texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                break;
+            case TextureWrap::CLAMP_TO_BORDER:
+                glTextureParameteri(m_texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+                glTextureParameteri(m_texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+                glTextureParameterfv(m_texture, GL_TEXTURE_BORDER_COLOR, borderColor);
+                break;
+            case TextureWrap::MIRRORED_REPEAT:
+                glTextureParameteri(m_texture, GL_TEXTURE_WRAP_S, GL_MIRRORED_REPEAT);
+                glTextureParameteri(m_texture, GL_TEXTURE_WRAP_T, GL_MIRRORED_REPEAT);
+                break;
+            case TextureWrap::MIRRORED_CLAMP_TO_EDGE:
+                glTextureParameteri(m_texture, GL_TEXTURE_WRAP_S, GL_MIRROR_CLAMP_TO_EDGE);
+                glTextureParameteri(m_texture, GL_TEXTURE_WRAP_T, GL_MIRROR_CLAMP_TO_EDGE);
+                break;
+            case TextureWrap::REPEAT:
+                glTextureParameteri(m_texture, GL_TEXTURE_WRAP_S, GL_REPEAT);
+                glTextureParameteri(m_texture, GL_TEXTURE_WRAP_T, GL_REPEAT);
+                break;
+        }
+    }
+
+    void GLTexture::setTextureFilter(const TextureFilter filter) {
+        m_textureFilter = filter;
+
+        switch (m_textureFilter) {
+            case TextureFilter::NEAREST:
+                break;
+            case TextureFilter::LINEAR:
+                break;
+        }
     }
 } // Kita

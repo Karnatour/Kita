@@ -1,6 +1,7 @@
 #include "AssetManager.h"
 
 #include "../Renderer/Properties/LightShadowProperties.h"
+#include "../Renderer/Scene/ECS/Systems/SkyboxSystem.h"
 #include "../Renderer/Util/GeometryUtil.h"
 #include "../Renderer/Util/LightUtil.h"
 
@@ -8,7 +9,9 @@ namespace Kita {
     void AssetManager::addDefaultAssets() {
         getOrCreateAsset<Texture>(AssetKey{DEFAULT_TEXTURE}, {.replace = true, .setAsDefault = true}, Texture::TextureType::ALBEDO, std::nullopt);
         getOrCreateAsset<Shader>(AssetKey{DEFAULT_VERTEX, DEFAULT_FRAGMENT}, {.replace = true, .setAsDefault = true},
-                                 std::vector{Shader::vert(), Shader::frag({Shader::define("MAX_CASCADES", std::to_string(DirectionalShadowProperties::MAX_CASCADES))})});
+                                 std::vector{Shader::vert(),
+                                             Shader::frag({Shader::define("MAX_CASCADES", std::to_string(DirectionalShadowProperties::MAX_CASCADES)),
+                                                           Shader::define("MAX_REFLECTION_LOD", std::to_string(SkyboxSystem::PREFILTER_MIPMAP_LEVELS - 1))})});
         getOrCreateAsset<Mesh>(AssetKey{Geometry::getTriangleKey()}, {.replace = true, .setAsDefault = true}, Geometry::getTriangleData());
         getOrCreateAsset<Mesh>(AssetKey{Geometry::getQuadKey()}, {}, Geometry::getQuadData());
         getOrCreateAsset<Mesh>(AssetKey{Geometry::getCubeKey()}, {}, Geometry::getCubeData());

@@ -21,7 +21,7 @@ namespace Kita {
         auto& assetManager = Engine::getEngine()->getAssetManager();
 
         if (m_shaderAssetID == AssetManager::INVALID_ASSET_ID) {
-            m_shaderAssetID = assetManager.getOrCreateAsset<Shader>(AssetKey{"KitaPostProcessVertex.glsl", "KitaPostProcessFragment.glsl"}, {}, std::vector{Shader::vert(), Shader::frag()}).id;
+            m_shaderAssetID = assetManager.getOrCreateAsset<Shader>(AssetKey{"KitaFullscreenQuadVertex.glsl", "KitaPostProcessFragment.glsl"}, {}, std::vector{Shader::vert(), Shader::frag()}).id;
         }
 
         Engine::getEngine()->isEditor() ? renderer.getOutputFramebuffer().bind() : renderer.getMainFramebuffer().unbind();

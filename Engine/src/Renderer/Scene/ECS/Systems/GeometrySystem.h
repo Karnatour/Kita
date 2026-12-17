@@ -36,9 +36,9 @@ namespace Kita {
                     Shader& shader = assetManager.getAsset<Shader>(material.shaderID);
 
                     shader.bind();
-                    if constexpr (std::same_as<RenderLayer, RenderInTransparentLayer>) {
-                        shader.setUniformVec4("baseColorFactor", material.baseColorFactor);
-                    }
+                    shader.setUniformVec4("baseColorFactor", material.materialFactors.baseColorFactor);
+                    shader.setUniformFloat("baseMetallicFactor", material.materialFactors.baseMetallicFactor);
+                    shader.setUniformFloat("baseRoughnessFactor", material.materialFactors.baseRoughnessFactor);
                     shader.setUniformFloat("iblIntensity", m_scene.contextGet<SceneSettingsComponent>()->properties.iblIntensity); //TODO Move to UBO ?
 
                     renderer.renderMesh(mesh, shader, worldModel, fetchTextures(assetManager, material));
@@ -51,10 +51,12 @@ namespace Kita {
         void renderTransparent();
         void renderComposite();
 
-        std::array<Texture*, 9> fetchTextures(const AssetManager& assetManager, const MaterialComponent& materialCmp) const;
+        std::array<Texture*, 11> fetchTextures(const AssetManager& assetManager, const MaterialComponent& materialCmp) const;
 
         Texture* m_skyboxTexture = nullptr;
         Texture* m_directionalShadowTexture = nullptr;
+        Texture* m_prefilterTexture = nullptr;
+        Texture* m_brdfLookUpTableTexture = nullptr;
 
         std::unique_ptr<FrameBuffer> m_transparentFBO;
         AssetManager::AssetID m_compositeShaderAssetID = AssetManager::INVALID_ASSET_ID;

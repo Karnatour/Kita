@@ -1,4 +1,6 @@
 #include "TerrainSystem.h"
+
+#include "SkyboxSystem.h"
 #include "../Entity.h"
 #include "../../Scene.h"
 #include "../../../DebugScope.h"
@@ -66,8 +68,11 @@ namespace Kita {
         renderer.getMainFramebuffer().bind();
 
         if (m_materialComponent.albedoTextureID == AssetManager::INVALID_ASSET_ID) {
-            m_materialComponent.shaderID = assetManager.getOrCreateAsset<Shader>(AssetKey{"KitaTerrainVertex.glsl", "KitaTerrainFragment.glsl"}, {},
-                                                                                 std::vector{Shader::vert(), Shader::frag({Shader::define("MAX_CASCADES", std::to_string(DirectionalShadowProperties::MAX_CASCADES))})}).id;
+            m_materialComponent.shaderID = assetManager.getOrCreateAsset<Shader>(
+                AssetKey{"KitaTerrainVertex.glsl", "KitaTerrainFragment.glsl"}, {},
+                std::vector{Shader::vert(),
+                            Shader::frag({Shader::define("MAX_CASCADES", std::to_string(DirectionalShadowProperties::MAX_CASCADES)),
+                                          Shader::define("MAX_REFLECTION_LOD", std::to_string(SkyboxSystem::PREFILTER_MIPMAP_LEVELS - 1))})}).id;
             m_materialComponent.albedoTextureID = assetManager.getOrCreateAsset<Texture>(AssetKey{"Ground047_2K-PNG/Ground047_2K-PNG_Color.png", "Rock023_2K-PNG/Rock023_2K-PNG_Color.png", "Snow008A_2K-PNG/Snow008A_2K-PNG_Color.png"}, {},
                                                                                          Texture::TextureType::ALBEDO).id;
             m_materialComponent.metallicRoughnessTextureID = assetManager.getOrCreateAsset<Texture>(

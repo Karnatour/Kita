@@ -52,17 +52,21 @@ layout (location = 1) out float revealage;
 
 uniform uint textureState;
 
-uniform sampler2D albedoTex;
-uniform sampler2D metallicRoughnessTex;
-uniform sampler2D normalTex;
-uniform samplerCube cubemapTex;
-uniform sampler2DArrayShadow depthTexArray; //directionalShadowMap textureArray
-uniform sampler2D displacementTex;
-uniform sampler2D ambientOcclusionTex;
-uniform sampler2D opacityTex;
+layout (binding = 0) uniform sampler2D albedoTex;
+layout (binding = 1) uniform sampler2D metallicRoughnessTex;
+layout (binding = 2) uniform samplerCube cubemapTex; // irradiance
+layout (binding = 7) uniform sampler2D normalTex;
+layout (binding = 8) uniform sampler2DArrayShadow depthTexArray; //directionalShadowMap textureArray
+layout (binding = 9) uniform sampler2D displacementTex;
+layout (binding = 10) uniform sampler2D ambientOcclusionTex;
+layout (binding = 11) uniform sampler2D opacityTex;
+layout (binding = 14) uniform sampler2D brdfLutTex;
+layout (binding = 15) uniform samplerCube prefilterTex;
 
 uniform float iblIntensity;
 uniform vec4 baseColorFactor;
+uniform float baseMetallicFactor;
+uniform float baseRoughnessFactor;
 
 in vec4 color;
 in vec2 texCoord;
@@ -70,11 +74,16 @@ in vec3 normalVec;
 in vec3 fragPosWorld;
 in mat3 TBNMat;
 
+struct Radiance {
+    vec3 diffuse;
+    vec3 specular;
+};
+
 vec3 getNormal(vec2 newTexCoord);
-vec3 calculateDirectionalLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, PBRProperties PBRData);
-vec3 calculatePointLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, PBRProperties PBRData);
-vec3 calculateSpotLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, PBRProperties PBRData);
-vec3 calculateOutgoingRadiance(vec3 normal, vec3 viewDir, vec3 lightDir, float attenuation, vec3 F0, PBRProperties PBRData, Light light);
+Radiance calculateDirectionalLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, PBRProperties PBRData);
+Radiance calculatePointLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, PBRProperties PBRData);
+Radiance calculateSpotLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, PBRProperties PBRData);
+Radiance calculateOutgoingRadiance(vec3 normal, vec3 viewDir, vec3 lightDir, float attenuation, vec3 F0, PBRProperties PBRData, Light light);
 vec3 fresnelSchlick(float halfwayDotViewDir, vec3 F0);
 vec3 fresnelSchlickRoughness(float cosTheta, vec3 F0, float roughness);
 float DistributionGGX(float normalDotHalfway, float roughness);
@@ -108,7 +117,7 @@ void main()
 
     float alpha;
     if (hasTexture(OPACITY)) {
-        alpha = texture(opacityTex, texCoord).r;
+        alpha = texture(opacityTex, newTexCoord).r;
     } else {
         alpha = base.a;
     }
@@ -124,33 +133,50 @@ void main()
     vec3 F0 = vec3(0.04);
     F0 = mix(F0, PBRData.albedo, PBRData.metallic);
 
-    vec3 combined = vec3(0.0);
+    Radiance direct = Radiance(vec3(0.0), vec3(0.0));
     for (int i = 0; i < lights.m_params.x; i++) {
         int lightType = lights.m_lights[i].params.x;
+        Radiance r = Radiance(vec3(0.0), vec3(0.0));
 
         if (lightType == 0) {
-            combined += calculateDirectionalLight(normal, viewDirWorld, lights.m_lights[i], F0, PBRData);
+            r = calculateDirectionalLight(normal, viewDirWorld, lights.m_lights[i], F0, PBRData);
         }
         else if (lightType == 1) {
-            combined += calculatePointLight(normal, viewDirWorld, lights.m_lights[i], F0, PBRData);
+            r = calculatePointLight(normal, viewDirWorld, lights.m_lights[i], F0, PBRData);
         }
         else if (lightType == 2) {
-            combined += calculateSpotLight(normal, viewDirWorld, lights.m_lights[i], F0, PBRData);
+            r = calculateSpotLight(normal, viewDirWorld, lights.m_lights[i], F0, PBRData);
         }
+
+        direct.diffuse += r.diffuse;
+        direct.specular += r.specular;
     }
 
-    vec3 kS = fresnelSchlickRoughness(max(dot(normal, viewDirWorld), 0.0), F0, PBRData.roughness);
-    vec3 kD = 1.0 - kS;
+    float normalDotViewDir = max(dot(normal, viewDirWorld), 0.0);
+
     vec3 irradiance = texture(cubemapTex, normal).rgb;
     vec3 diffuse = irradiance * PBRData.albedo;
-    vec3 ambient = kD * diffuse * iblIntensity * PBRData.ao;
 
-    vec3 finalColor = ambient + combined;
+    vec3 R = reflect(-viewDirWorld, normal);
+    vec3 prefilteredColor = textureLod(prefilterTex, R, PBRData.roughness * MAX_REFLECTION_LOD).rgb;
+    vec2 brdf = texture(brdfLutTex, vec2(normalDotViewDir, PBRData.roughness)).rg;
 
-    float distance = length(camera.position.xyz - fragPosWorld);
-    float weight = transparencyWeight(distance, finalColor, alpha);
+    vec3 specularWeight = F0 * brdf.x + brdf.y;
+    vec3 specular = prefilteredColor * specularWeight;
 
-    accum = vec4(finalColor * alpha, alpha) * weight;
+    vec3 kD = (1.0 - specularWeight) * (1.0 - PBRData.metallic);
+
+    vec3 ambientDiffuse = kD * diffuse * iblIntensity * PBRData.ao;
+    vec3 ambientSpecular = specular * iblIntensity * PBRData.ao;
+
+    vec3 diffuseSum = direct.diffuse + ambientDiffuse;
+    vec3 specularSum = direct.specular + ambientSpecular;
+
+    float dist = length(camera.position.xyz - fragPosWorld);
+    vec3 premultiplied = diffuseSum * alpha + specularSum;
+    float weight = transparencyWeight(dist, premultiplied, alpha);
+
+    accum = vec4(min(premultiplied * weight, vec3(65503.0)), alpha * weight); // 65503 - prevent RGBA16F overflow
     revealage = alpha;
 }
 
@@ -162,41 +188,41 @@ vec3 getNormal(vec2 newTexCoord) {
     vec3 normal;
     if (hasTexture(NORMAL)) {
         vec3 mapN = texture(normalTex, newTexCoord).rgb * 2.0 - 1.0;
-        if (!gl_FrontFacing){
-            mapN.z = -mapN.z;
-        }
         normal = normalize(mat3(T, B, N) * mapN);
     } else {
         normal = normalize(normalVec);
-        if (!gl_FrontFacing){
-            normal = -normal;
-        }
+    }
+    if (!gl_FrontFacing){
+        normal = -normal;
     }
     return normal;
 }
 
-vec3 calculateDirectionalLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, PBRProperties PBRData){
+Radiance calculateDirectionalLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, PBRProperties PBRData){
     vec3 lightDir = normalize(-light.direction.xyz);
 
     float shadow = 0.0;
-    shadow = calculateShadow(normalize(normalVec), lightDir);
+    if (light.params.y != 0) {
+        shadow = calculateShadow(normalize(normalVec), lightDir);
+    }
 
-    float attenuation = 1.0;
-    vec3 outgoingRadiance = calculateOutgoingRadiance(normal, viewDir, lightDir, attenuation, F0, PBRData, light);
-    return outgoingRadiance * (1.0 - shadow);
+    Radiance r = calculateOutgoingRadiance(normal, viewDir, lightDir, 1.0, F0, PBRData, light);
+    r.diffuse *= (1.0 - shadow);
+    r.specular *= (1.0 - shadow);
+    return r;
 }
 
-vec3 calculatePointLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, PBRProperties PBRData){
+Radiance calculatePointLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, PBRProperties PBRData){
     vec3 lightDir = normalize(light.position.xyz - fragPosWorld);
 
     float distance = length(light.position.xyz - fragPosWorld);
     float attenuation = 1.0 / (distance * distance);
 
-    vec3 outgoingRadiance = calculateOutgoingRadiance(normal, viewDir, lightDir, attenuation, F0, PBRData, light);
-    return outgoingRadiance;// * (1.0 - shadow)
+    Radiance r = calculateOutgoingRadiance(normal, viewDir, lightDir, 1.0, F0, PBRData, light);
+    return r;
 }
 
-vec3 calculateSpotLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, PBRProperties PBRData){
+Radiance calculateSpotLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, PBRProperties PBRData){
     vec3 lightDir = normalize(light.position.xyz - fragPosWorld);
 
     float distance = length(light.position.xyz - fragPosWorld);
@@ -204,13 +230,13 @@ vec3 calculateSpotLight(vec3 normal, vec3 viewDir, Light light, vec3 F0, PBRProp
 
     float theta = dot(lightDir, normalize(-light.direction.xyz));
     float epsilon = light.cutOff.x - light.cutOff.y;
-    float intensity = clamp((theta - light.cutOff.y) / epsilon, 0.0, 1.0);
+    float intensity = max(clamp((theta - light.cutOff.y) / epsilon, 0.0, 1.0), 1e-4);
 
-    vec3 outgoingRadiance = calculateOutgoingRadiance(normal, viewDir, lightDir, attenuation, F0, PBRData, light);
-    return outgoingRadiance * intensity;// * (1.0 - shadow)
+    Radiance r = calculateOutgoingRadiance(normal, viewDir, lightDir, 1.0, F0, PBRData, light);
+    return r;
 }
 
-vec3 calculateOutgoingRadiance(vec3 normal, vec3 viewDir, vec3 lightDir, float attenuation, vec3 F0, PBRProperties PBRData, Light light) {
+Radiance calculateOutgoingRadiance(vec3 normal, vec3 viewDir, vec3 lightDir, float attenuation, vec3 F0, PBRProperties PBRData, Light light) {
     vec3 halfway = normalize(viewDir + lightDir);
 
     vec3 incomingRadiance = light.diffuse.xyz * attenuation;
@@ -233,7 +259,10 @@ vec3 calculateOutgoingRadiance(vec3 normal, vec3 viewDir, vec3 lightDir, float a
 
     kD *= 1.0 - PBRData.metallic;
 
-    return (kD * PBRData.albedo / PI + specular) * incomingRadiance * normalDotLightDir;
+    Radiance r;
+    r.diffuse = kD * PBRData.albedo / PI * incomingRadiance * normalDotLightDir;
+    r.specular = specular * incomingRadiance * normalDotLightDir;
+    return r;
 }
 
 vec3 fresnelSchlick(float halfwayDotViewDir, vec3 F0) {
@@ -279,15 +308,15 @@ float GeometrySmith(float normalDotViewDir, float normalDotLightDir, float rough
 PBRProperties getPBRProperties(vec2 newTexCoord, vec3 baseRgb) {
     PBRProperties PBRData;
     PBRData.albedo = baseRgb;
-    if (hasTexture(METALLIC_ROUGHNESS)){
-        vec4 metallicRoughness = texture(metallicRoughnessTex, newTexCoord);
-        PBRData.roughness = metallicRoughness.g;
-        PBRData.metallic = metallicRoughness.b;
+    if (hasTexture(METALLIC_ROUGHNESS)) {
+        vec4 mr = texture(metallicRoughnessTex, newTexCoord);
+        PBRData.roughness = mr.g * baseRoughnessFactor;
+        PBRData.metallic = mr.b * baseMetallicFactor;
+    } else {
+        PBRData.roughness = baseRoughnessFactor;
+        PBRData.metallic = baseMetallicFactor;
     }
-    else {
-        PBRData.roughness = 1.0f;
-        PBRData.metallic = 0.0f;
-    }
+    PBRData.roughness = clamp(PBRData.roughness, 0.04, 1.0);
     if (hasTexture(AMBIENT_OCCLUSION)) {
         PBRData.ao = texture(ambientOcclusionTex, newTexCoord).r;
     } else {

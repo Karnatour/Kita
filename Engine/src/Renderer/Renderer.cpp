@@ -153,73 +153,97 @@ namespace Kita {
     void Renderer::setTexturesInShader(Shader& shader, const std::span<Texture* const> textures) {
         KITA_ENGINE_PROFILE("Set textures in shader");
 
-        shader.setTextureUniforms();
         for (const auto texture : textures) {
             if (texture == nullptr) {
                 continue;
             }
             switch (texture->getType()) {
                 case Texture::TextureType::ALBEDO:
+                    shader.setTextureUniform("albedoTex", 0);
                     texture->bind(0);
                     m_textureFlags |= Texture::TextureFlags::ALBEDO;
                     break;
                 case Texture::TextureType::METALLIC_ROUGHNESS:
+                    shader.setTextureUniform("metallicRoughnessTex", 1);
                     texture->bind(1);
                     m_textureFlags |= Texture::TextureFlags::METALLIC_ROUGHNESS;
                     break;
                 case Texture::TextureType::CUBEMAP:
+                    shader.setTextureUniform("cubemapTex", 2);
                     texture->bind(2);
                     m_textureFlags |= Texture::TextureFlags::CUBEMAP;
                     break;
                 case Texture::TextureType::COLOR:
+                    shader.setTextureUniform("colorTex", 3);
                     texture->bind(3);
                     m_textureFlags |= Texture::TextureFlags::COLOR;
                     break;
                 case Texture::TextureType::DEPTH:
+                    shader.setTextureUniform("depthTex", 4);
                     texture->bind(4);
                     m_textureFlags |= Texture::TextureFlags::DEPTH;
                     break;
                 case Texture::TextureType::STENCIL:
+                    shader.setTextureUniform("stencilTex", 5);
                     texture->bind(5);
                     m_textureFlags |= Texture::TextureFlags::STENCIL;
                     break;
                 case Texture::TextureType::SKYBOX:
+                    shader.setTextureUniform("skyboxTex", 6);
                     texture->bind(6);
                     m_textureFlags |= Texture::TextureFlags::SKYBOX;
                     break;
                 case Texture::TextureType::NORMAL:
+                    shader.setTextureUniform("normalTex", 7);
                     texture->bind(7);
                     m_textureFlags |= Texture::TextureFlags::NORMAL;
                     break;
                 case Texture::TextureType::DEPTH_ARRAY:
+                    shader.setTextureUniform("depthTexArray", 8);
                     texture->bind(8);
                     m_textureFlags |= Texture::TextureFlags::DEPTH_ARRAY;
                     break;
                 case Texture::TextureType::DISPLACEMENT:
+                    shader.setTextureUniform("displacementTex", 9);
                     texture->bind(9);
                     m_textureFlags |= Texture::TextureFlags::DISPLACEMENT;
                     break;
                 case Texture::TextureType::AMBIENT_OCCLUSION:
+                    shader.setTextureUniform("ambientOcclusionTex", 10);
                     texture->bind(10);
                     m_textureFlags |= Texture::TextureFlags::AMBIENT_OCCLUSION;
                     break;
                 case Texture::TextureType::OPACITY:
+                    shader.setTextureUniform("opacityTex", 11);
                     texture->bind(11);
                     m_textureFlags |= Texture::TextureFlags::OPACITY;
                     break;
                 case Texture::TextureType::ACCUMULATION:
+                    shader.setTextureUniform("accumTex", 12);
                     texture->bind(12);
                     m_textureFlags |= Texture::TextureFlags::ACCUMULATION;
                     break;
                 case Texture::TextureType::REVEALAGE:
+                    shader.setTextureUniform("revealTex", 13);
                     texture->bind(13);
                     m_textureFlags |= Texture::TextureFlags::REVEALAGE;
+                    break;
+                case Texture::TextureType::BRDF_LUT:
+                    shader.setTextureUniform("brdfLutTex", 14);
+                    texture->bind(14);
+                    m_textureFlags |= Texture::TextureFlags::BRDF_LUT;
+                    break;
+                case Texture::TextureType::PREFILTER:
+                    shader.setTextureUniform("prefilterTex", 15);
+                    texture->bind(15);
+                    m_textureFlags |= Texture::TextureFlags::PREFILTER;
                     break;
                 default:
                     KITA_ENGINE_WARN("Texture: {}, type is NONE or Unknown, unable to bind into shader", texture->getPaths().front().string());
                     break;
             }
         }
+        shader.markTextureUniformAsSet();
     }
 
     void Renderer::onFrameBufferResize(const FrameBufferResized& event) {

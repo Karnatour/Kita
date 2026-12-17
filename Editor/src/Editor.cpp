@@ -98,7 +98,7 @@ void Editor::onRender() {
     auto* environment = m_sandbox->getScene().contextGet<Kita::EnvironmentComponent>();
     ImGui::DragFloat3("Direction", glm::value_ptr(lightComponent.properties.direction), 0.01f, -1.0f, 1.0f);
     ImGui::DragFloat3("Diffuse", glm::value_ptr(lightComponent.properties.diffuse), 0.05f, 0.0f, 20.0f);
-    ImGui::DragFloat("PostProcess Exposure", &postProcessComponent->properties.exposure, 0.01f, 0.0f, 10.0f);
+    ImGui::DragFloat("Exposure", &postProcessComponent->properties.exposure, 0.01f, 0.0f, 10.0f);
     ImGui::DragFloat("IBL Intensity", &sceneComponent->properties.iblIntensity, 0.01f, 0.0f, 10.0f);
     ImGui::DragFloat3("Environmental Fog Color", glm::value_ptr(environment->properties.fogProperties.fogColor), 0.01f, 0.0f, 10.0f);
     const double dt = Kita::Time::getDeltaTime();
