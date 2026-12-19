@@ -6,7 +6,7 @@
 #include "../Events/WindowEvents.h"
 #include "RendererAPI.h"
 #include "../Assets/AssetManager.h"
-#include "Buffers/DrawCommandBuffer.h"
+#include "Buffers/GpuBuffers/DrawCommandBuffer.h"
 #include "Buffers/FrameBuffer.h"
 
 namespace Kita {
@@ -33,14 +33,20 @@ namespace Kita {
         void clearBit(std::span<const ClearBit> bits);
         void enableCapability(Capability capability);
         void disableCapability(Capability capability);
-        void enableBufferWrite(BuffType bufferType);
-        void disableBufferWrite(BuffType bufferType);
+        void enableBufferWrite(BufferType bufferType);
+        void disableBufferWrite(BufferType bufferType);
         void setDepthFunc(DepthFunction function);
         void setCullMode(CullMode mode);
         void setBlendFunc(BlendFunc functionSrc, BlendFunc functionDst);
         void setBlendFuncForTarget(size_t target, BlendFunc functionSrc, BlendFunc functionDst);
         void setDepthClear(double value);
         void setClipControl(ClipControlOrigin origin, ClipControlDepth depth);
+
+        bool queryParameterBool(Parameter parameter) const;
+        int queryParameterInt(Parameter parameter) const;
+        float queryParameterFloat(Parameter parameter) const;
+        double queryParameterDouble(Parameter parameter) const;
+
 
         FrameBuffer& getOutputFramebuffer() const;
         FrameBuffer& getMainFramebuffer() const;

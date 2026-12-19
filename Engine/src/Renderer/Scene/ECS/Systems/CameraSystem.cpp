@@ -32,7 +32,7 @@ namespace Kita {
 
         // lazy creation on render thread
         if (m_cameraUBO == nullptr) {
-            m_cameraUBO = UniformBuffer::createPtr(sizeof(CameraUBOLayout), &m_activeCameraData);
+            m_cameraUBO = std::make_unique<UniformBuffer>(GpuBuffer::StorageType::PERSISTENT, sizeof(CameraUBOLayout), &m_activeCameraData);
         }
 
         auto entity = Entity(&m_scene, m_scene.view<CameraComponent, ActiveCamera>().front());
@@ -43,7 +43,7 @@ namespace Kita {
         updateActiveCameraData(entity.getComponent<CameraComponent>().properties);
 
         m_cameraUBO->bind(0);
-        m_cameraUBO->upload(sizeof(CameraUBOLayout), &m_activeCameraData);
+        m_cameraUBO->upload(0, sizeof(CameraUBOLayout), &m_activeCameraData);
     }
 
     void CameraSystem::updatePosition(CameraProperties& properties) {

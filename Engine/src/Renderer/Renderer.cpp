@@ -23,9 +23,9 @@ namespace Kita {
         enableCapability(Capability::CULL_FACE);
         setCullMode(CullMode::BACK);
 
-        m_mainFramebuffer = FrameBuffer::createPtr(m_viewport, {{.bufT = BuffType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE}, {.bufT = BuffType::DEPTH, .attT = FrameBuffer::AttachType::TEXTURE}}, true, 1);
+        m_mainFramebuffer = FrameBuffer::createPtr(m_viewport, {{.bufT = BufferType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE}, {.bufT = BufferType::DEPTH, .attT = FrameBuffer::AttachType::TEXTURE}}, true, 1);
 
-        m_outputFramebuffer = FrameBuffer::createPtr(m_viewport, {{.bufT = BuffType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE}}, true, 1);
+        m_outputFramebuffer = FrameBuffer::createPtr(m_viewport, {{.bufT = BufferType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE}}, true, 1);
     }
 
     RenderingAPI Renderer::getAPI() {
@@ -69,14 +69,14 @@ namespace Kita {
         KITA_ENGINE_PROFILE("Render terrain");
 
         mesh.getVertexArray().bind();
-        drawCommandBuffer->bind();
+        const size_t offset = drawCommandBuffer->bind();
 
         switch (drawCommandBuffer->getType()) {
             case DrawCommandBuffer::Type::ARRAYS:
-                m_rendererAPI->multiDrawArraysIndirect(DrawMode::TRIANGLES, count);
+                m_rendererAPI->multiDrawArraysIndirect(DrawMode::TRIANGLES, offset, count);
                 break;
             case DrawCommandBuffer::Type::ELEMENTS:
-                m_rendererAPI->multiDrawElementsIndirect(DrawMode::TRIANGLES, count);
+                m_rendererAPI->multiDrawElementsIndirect(DrawMode::TRIANGLES, offset, count);
                 break;
         }
     }
@@ -110,11 +110,11 @@ namespace Kita {
         m_rendererAPI->disableCapability(capability);
     }
 
-    void Renderer::enableBufferWrite(const BuffType bufferType) {
+    void Renderer::enableBufferWrite(const BufferType bufferType) {
         m_rendererAPI->enableBufferWrite(bufferType);
     }
 
-    void Renderer::disableBufferWrite(const BuffType bufferType) {
+    void Renderer::disableBufferWrite(const BufferType bufferType) {
         m_rendererAPI->disableBufferWrite(bufferType);
     }
 
@@ -140,6 +140,22 @@ namespace Kita {
 
     void Renderer::setClipControl(const ClipControlOrigin origin, const ClipControlDepth depth) {
         m_rendererAPI->setClipControl(origin, depth);
+    }
+
+    bool Renderer::queryParameterBool(const Parameter parameter) const {
+        return m_rendererAPI->queryParameterBool(parameter);
+    }
+
+    int Renderer::queryParameterInt(const Parameter parameter) const {
+        return m_rendererAPI->queryParameterInt(parameter);
+    }
+
+    float Renderer::queryParameterFloat(const Parameter parameter) const {
+        return m_rendererAPI->queryParameterFloat(parameter);
+    }
+
+    double Renderer::queryParameterDouble(const Parameter parameter) const {
+        return m_rendererAPI->queryParameterDouble(parameter);
     }
 
     FrameBuffer& Renderer::getOutputFramebuffer() const {

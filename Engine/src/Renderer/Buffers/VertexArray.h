@@ -1,8 +1,8 @@
 #pragma once
 #include <memory>
 
-#include "IndexBuffer.h"
-#include "VertexBuffer.h"
+#include "GpuBuffers/IndexBuffer.h"
+#include "GpuBuffers/VertexBuffer.h"
 #include "../../Core/DllTemplate.h"
 
 namespace Kita {

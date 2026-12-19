@@ -34,7 +34,7 @@ namespace Kita {
             //temp attachments so FBO is complete
             m_cubemapCaptureFBO = m_cubemapCaptureFBO->createPtr(
                 std::make_pair(1, 1),
-                {{.bufT = BuffType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE}, {.bufT = BuffType::DEPTH, .attT = FrameBuffer::AttachType::RENDERBUFFER}},
+                {{.bufT = BufferType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE}, {.bufT = BufferType::DEPTH, .attT = FrameBuffer::AttachType::RENDERBUFFER}},
                 true, 1);
             convertSkyboxTextureToCubemap(*skyboxComponent); //TODO Release skybox texture
             convertCubemapToIrradiance(*skyboxComponent);
@@ -54,11 +54,11 @@ namespace Kita {
 
         renderer.getMainFramebuffer().bind();
         renderer.setDepthFunc(DepthFunction::GEQUAL);
-        renderer.disableBufferWrite(BuffType::DEPTH);
+        renderer.disableBufferWrite(BufferType::DEPTH);
 
         renderer.renderMesh(assetManager.getAsset<Mesh>(AssetKey{Geometry::getCubeKey()}), assetManager.getAsset<Shader>(m_skyboxRenderShaderID), glm::mat4(1.0f), {{&assetManager.getAsset<Texture>(skyboxComponent->cubemapID)}});
 
-        renderer.enableBufferWrite(BuffType::DEPTH);
+        renderer.enableBufferWrite(BufferType::DEPTH);
         renderer.setDepthFunc(DepthFunction::GREATER);
         renderer.getMainFramebuffer().unbind();
 
@@ -193,7 +193,7 @@ namespace Kita {
             skyboxComponent.brdfLookUpTableID = assetManager.getOrCreateAsset<Texture>(AssetKey{"Kita::SkyboxSystem::BRDFLookUpTable"}, {}, Texture::TextureType::BRDF_LUT, BRDF_LUT_RES,
                                                                                        Texture::TextureFormat::RG16F, Texture::TextureWrap::CLAMP_TO_EDGE, Texture::TextureFilter::LINEAR).id;
         }
-        m_BRDFLookUpTableFBO->attachExternalTexture(BuffType::COLOR, assetManager.getAsset<Texture>(skyboxComponent.brdfLookUpTableID));
+        m_BRDFLookUpTableFBO->attachExternalTexture(BufferType::COLOR, assetManager.getAsset<Texture>(skyboxComponent.brdfLookUpTableID));
 
         m_BRDFLookUpTableFBO->bind();
         renderer.setViewport(BRDF_LUT_RES, false);

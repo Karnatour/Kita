@@ -5,7 +5,8 @@ namespace Kita {
         DEPTH_TEST,
         CULL_FACE,
         BLEND,
-        DEPTH_CLAMP
+        DEPTH_CLAMP,
+        TEXTURE_CUBEMAP_SEAMLESS
     };
 
     enum class DepthFunction {
@@ -19,7 +20,7 @@ namespace Kita {
         ALWAYS
     };
 
-    enum class BuffType {
+    enum class BufferType {
         COLOR,
         DEPTH
     };
@@ -71,5 +72,11 @@ namespace Kita {
     enum class ClipControlDepth {
         NEGATIVE_ONE_TO_ONE,
         ZERO_TO_ONE
+    };
+
+    enum class Parameter {
+        NUMBER_OF_EXTENSIONS,
+        UNIFORM_BUFFER_OFFSET_ALIGNMENT,
+        SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT
     };
 }

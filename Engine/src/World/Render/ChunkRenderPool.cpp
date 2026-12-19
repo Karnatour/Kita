@@ -1,10 +1,12 @@
 #include "ChunkRenderPool.h"
 
 #include "../../Core/Engine.h"
+#include "../../Renderer/Buffers/GpuBuffers/GpuBuffer.h"
 #include "../Generation/WorldGenerator.h"
 
 namespace Kita {
-    ChunkRenderPool::ChunkRenderPool(const unsigned int maxChunks) : m_vertexLayout(getTerrainVertexLayout()), m_maxChunks(maxChunks) {
+    ChunkRenderPool::ChunkRenderPool(const unsigned int maxChunks) :
+        m_vertexLayout(getTerrainVertexLayout()), m_maxChunks(maxChunks) {
         m_freeSlots.reserve(m_maxChunks);
         for (unsigned int i = 0; i < m_maxChunks; ++i) {
             m_freeSlots.push_back(m_maxChunks - 1 - i);
@@ -17,9 +19,16 @@ namespace Kita {
         m_meshID = Engine::getEngine()->getAssetManager().getOrCreateAsset<Mesh>(AssetKey{"Kita::ChunkRenderPool::Chunk"}, {}, VertexBufferData(std::vector<std::byte>(m_vertexLayout.getStride() * m_maxChunks * VERTICES_PER_CHUNK), m_vertexLayout),
                                                                                  createIndices()).id;
 
-        m_drawCommandBuffer = DrawCommandBuffer::createPtr(std::vector<DrawElementsIndirectCommandProperties>(m_maxChunks));
+        m_drawCommandBuffer = std::make_unique<DrawCommandBuffer>(GpuBuffer::StorageType::PERSISTENT, std::vector<DrawElementsIndirectCommandProperties>(m_maxChunks));
         m_slotToAABB.assign(m_maxChunks, {});
         KITA_ENGINE_INFO("Created ChunkRenderPool with {} slots", m_maxChunks);
+    }
+
+    VertexLayout ChunkRenderPool::getTerrainVertexLayout() {
+        return VertexLayout({
+            VertexAttribute(VertexAttribute::Type::FLOAT, VertexAttribute::Count::THREE),
+            VertexAttribute(VertexAttribute::Type::FLOAT, VertexAttribute::Count::TWO)
+        });
     }
 
     void ChunkRenderPool::render(const glm::vec2 camXZ, const Frustum& frustum, const float cullDistanceOffset) {
@@ -55,11 +64,11 @@ namespace Kita {
         auto& [minY, maxY] = minMaxY;
         const float size = static_cast<float>(ChunkData::CHUNK_SIZE * (1 << key.lodLevel));
         const glm::vec3 min(static_cast<float>(key.chunkPosX) * size, minY, static_cast<float>(key.chunkPosZ) * size);
-        m_slotToAABB[slot].setPos(min, min + glm::vec3(size, maxY, size));
+        m_slotToAABB[slot].setPos(min, glm::vec3(min.x + size, maxY, min.z + size));
 
         const Mesh& mesh = Engine::getEngine()->getAssetManager().getAsset<Mesh>(m_meshID);
 
-        mesh.getVertexBuffer().upload(slot * WorldGenerator::VERTICES_PER_CHUNK * m_vertexLayout.getStride(), WorldGenerator::VERTICES_PER_CHUNK * m_vertexLayout.getStride(), vertices);
+        mesh.getVertexBuffer().upload(slot * WorldGenerator::VERTICES_PER_CHUNK * m_vertexLayout.getStride(), vertices);
 
         return slot;
     }
@@ -101,13 +110,6 @@ namespace Kita {
 
     float ChunkRenderPool::nodeDistanceSq(const unsigned int slot, const glm::vec2 camXZ) const {
         return m_slotToAABB[slot].getDistanceSqXZ(camXZ);
-    }
-
-    VertexLayout ChunkRenderPool::getTerrainVertexLayout() {
-        return VertexLayout({
-            VertexAttribute(VertexAttribute::Type::FLOAT, VertexAttribute::Count::THREE),
-            VertexAttribute(VertexAttribute::Type::FLOAT, VertexAttribute::Count::TWO)
-        });
     }
 
     void ChunkRenderPool::updateCommands(const glm::vec2 camXZ) {

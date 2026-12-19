@@ -9,9 +9,9 @@ namespace Kita {
         ~GLTexture() override;
         std::expected<void, TextureError> createTexture(std::vector<std::filesystem::path> texturePaths, TextureType textureType, std::optional<std::pair<int, int>> resolution, std::optional<TextureFormat> format, std::optional<TextureWrap> wrap,
                                                         std::optional<TextureFilter> filter) override;
-        void createBufferTypeTexture(std::pair<int, int> resolution, BuffType bufferType, bool highPrecision, std::optional<TextureFormat> format, std::optional<TextureType> textureType, std::optional<TextureWrap> wrap,
+        void createBufferTypeTexture(std::pair<int, int> resolution, BufferType bufferType, bool highPrecision, std::optional<TextureFormat> format, std::optional<TextureType> textureType, std::optional<TextureWrap> wrap,
                                      std::optional<TextureFilter> filter) override;
-        void createBufferTypeTextureArray(std::pair<int, int> resolution, BuffType bufferType, bool highPrecision, int layersCount, std::optional<TextureFormat> format) override;
+        void createBufferTypeTextureArray(std::pair<int, int> resolution, BufferType bufferType, bool highPrecision, int layersCount, std::optional<TextureFormat> format) override;
         void bind(unsigned int position) override;
         void generateMipmaps() override;
         void generateMipmaps(int base, int max) override;

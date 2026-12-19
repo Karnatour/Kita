@@ -36,19 +36,19 @@ namespace Kita {
         }
 
         if (m_environmentUBO == nullptr) {
-            m_environmentUBO = m_environmentUBO->createPtr(sizeof(EnvironmentUBOLayout), nullptr);
+            m_environmentUBO = std::make_unique<UniformBuffer>(GpuBuffer::StorageType::IMMUTABLE, sizeof(EnvironmentUBOLayout), nullptr);
         }
 
         if (m_environmentalFBO == nullptr) {
             m_environmentalFBO = m_environmentalFBO->createPtr(std::nullopt, {});
-            m_environmentalFBO->attachExternalTexture(BuffType::COLOR, *Engine::getEngine()->getRenderer().getMainFramebuffer().getColorTexture(0));
+            m_environmentalFBO->attachExternalTexture(BufferType::COLOR, *Engine::getEngine()->getRenderer().getMainFramebuffer().getColorTexture(0));
         }
 
         auto [fogColor, fogStart,fogEnd,fogDensity,fogMode] = m_scene.contextGet<EnvironmentComponent>()->properties.fogProperties;
         const auto environmentUBOLayout = EnvironmentUBOLayout{.fogColor = glm::vec4(fogColor, 1.0f), .fogParams = glm::vec4(fogStart, fogEnd, fogDensity, static_cast<float>(fogMode))};
 
         m_environmentUBO->bind(3);
-        m_environmentUBO->upload(sizeof(EnvironmentUBOLayout), &environmentUBOLayout);
+        m_environmentUBO->upload(0, sizeof(EnvironmentUBOLayout), &environmentUBOLayout);
 
         m_environmentalFBO->bind();
 
@@ -61,14 +61,14 @@ namespace Kita {
         shader.setUniformMat4("invViewProj", glm::inverse(projection * viewRotation));
 
         renderer.disableCapability(Capability::DEPTH_TEST);
-        renderer.disableBufferWrite(BuffType::DEPTH);
+        renderer.disableBufferWrite(BufferType::DEPTH);
         renderer.enableCapability(Capability::BLEND);
         renderer.setBlendFunc(BlendFunc::SRC_ALPHA, BlendFunc::ONE_MINUS_SRC_ALPHA);
 
         renderer.renderMesh(assetManager.getAsset<Mesh>(AssetKey{Geometry::getQuadKey()}), shader, glm::mat4(1.0f), {{renderer.getMainFramebuffer().getDepthTexture()}});
 
         renderer.disableCapability(Capability::BLEND);
-        renderer.enableBufferWrite(BuffType::DEPTH);
+        renderer.enableBufferWrite(BufferType::DEPTH);
         renderer.enableCapability(Capability::DEPTH_TEST);
 
         m_environmentalFBO->unbind();
@@ -76,7 +76,7 @@ namespace Kita {
 
     void EnvironmentSystem::onViewportResized(const ViewportResized&) {
         if (m_environmentalFBO != nullptr) {
-            m_environmentalFBO->attachExternalTexture(BuffType::COLOR, *Engine::getEngine()->getRenderer().getMainFramebuffer().getColorTexture(0));
+            m_environmentalFBO->attachExternalTexture(BufferType::COLOR, *Engine::getEngine()->getRenderer().getMainFramebuffer().getColorTexture(0));
         }
     }
 } // Kita

@@ -10,9 +10,9 @@ namespace Kita {
     }
 
     void Mesh::create(VertexBufferData bufferData, std::vector<unsigned int> indices) {
-        m_vbo = VertexBuffer::createPtr(std::move(bufferData));
+        m_vbo = std::make_unique<VertexBuffer>(std::move(bufferData));
         if (!indices.empty()) {
-            m_ibo = IndexBuffer::createPtr(std::move(indices));
+            m_ibo = std::make_unique<IndexBuffer>(std::move(indices));
         }
         m_vao = m_vao->createPtr(m_vbo, m_ibo);
     }

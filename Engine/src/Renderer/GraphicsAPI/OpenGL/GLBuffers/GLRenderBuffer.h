@@ -4,7 +4,7 @@
 namespace Kita {
     class GLRenderBuffer final : public RenderBuffer {
     public:
-        GLRenderBuffer(const std::pair<int, int>& resolution, BuffType bufferType);
+        GLRenderBuffer(const std::pair<int, int>& resolution, BufferType bufferType);
         ~GLRenderBuffer() override;
         void bind() override;
         void destroy() override;

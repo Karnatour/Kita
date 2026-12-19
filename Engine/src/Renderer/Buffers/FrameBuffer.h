@@ -12,7 +12,7 @@ namespace Kita {
         };
 
         struct AttachInfo {
-            BuffType bufT;
+            BufferType bufT;
             AttachType attT;
             std::optional<Texture::TextureFormat> format = std::nullopt;
             std::optional<Texture::TextureType> type = std::nullopt;
@@ -29,11 +29,11 @@ namespace Kita {
         [[nodiscard]] static std::unique_ptr<FrameBuffer> createPtr(const std::optional<std::pair<int, int>>& resolution, std::initializer_list<AttachInfo> attachments, bool highPrecision = false, int layers = 0);
 
         virtual void attachCubemapFace(const Texture& cubemapTexture, int faceIndex, unsigned int mipmapLevel) = 0;
-        virtual void attachExternalTexture(BuffType type, const Texture& texture) = 0;
+        virtual void attachExternalTexture(BufferType type, const Texture& texture) = 0;
         virtual void bind() = 0;
         virtual void unbind() = 0;
         virtual void resize(const std::pair<int, int>& newResolution) = 0;
-        virtual void clear(BuffType type, size_t target,const glm::vec4& value) = 0;
+        virtual void clear(BufferType type, size_t target,const glm::vec4& value) = 0;
 
         unsigned int getFBO() const;
         std::pair<int, int> getResolution() const;

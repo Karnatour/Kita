@@ -4,7 +4,7 @@
 #include "../../../../Assets/AssetManager.h"
 #include "../../../../Events/RendererEvents.h"
 #include "../../../Buffers/FrameBuffer.h"
-#include "../../../Buffers/UniformBuffer.h"
+#include "../../../Buffers/GpuBuffers/UniformBuffer.h"
 
 namespace Kita {
     class KITAENGINE_API EnvironmentSystem : public System {

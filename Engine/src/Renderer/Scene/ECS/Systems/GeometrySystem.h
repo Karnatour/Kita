@@ -32,7 +32,7 @@ namespace Kita {
                 if (Entity childEntity(&m_scene, child); childEntity.hasAllComponents<MeshComponent, MaterialComponent, RenderLayer>()) {
                     Mesh& mesh = assetManager.getAsset<Mesh>(childEntity.getComponent<MeshComponent>().meshID);
 
-                    auto material = childEntity.getComponent<MaterialComponent>();
+                    const auto& material = childEntity.getComponent<MaterialComponent>();
                     Shader& shader = assetManager.getAsset<Shader>(material.shaderID);
 
                     shader.bind();

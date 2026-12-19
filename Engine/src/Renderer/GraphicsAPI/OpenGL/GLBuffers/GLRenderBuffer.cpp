@@ -3,7 +3,7 @@
 #include "../GLRendererAPI.h"
 
 namespace Kita {
-    GLRenderBuffer::GLRenderBuffer(const std::pair<int, int>& resolution, const BuffType bufferType) : RenderBuffer(resolution, bufferType) {
+    GLRenderBuffer::GLRenderBuffer(const std::pair<int, int>& resolution, const BufferType bufferType) : RenderBuffer(resolution, bufferType) {
         glCreateRenderbuffers(1, &m_rbo);
         glNamedRenderbufferStorage(m_rbo, GLRendererAPI::convertBufferTypeToInternalFormat(bufferType), m_resolution.first, m_resolution.second);
     }

@@ -151,25 +151,27 @@ namespace Kita {
         if (textureType == TextureType::ALBEDO || textureType == TextureType::COLOR || textureType == TextureType::METALLIC_ROUGHNESS || textureType == TextureType::NORMAL || textureType == TextureType::DISPLACEMENT || textureType ==
             TextureType::AMBIENT_OCCLUSION || textureType == TextureType::OPACITY) {
             glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-            glTextureParameterf(m_texture, GL_TEXTURE_MAX_ANISOTROPY, 16.0f);
+            if (textureType == TextureType::ALBEDO || textureType == TextureType::COLOR) {
+                glTextureParameterf(m_texture, GL_TEXTURE_MAX_ANISOTROPY, 16.0f);
+            }
             glGenerateTextureMipmap(m_texture);
         }
 
         return {};
     }
 
-    void GLTexture::createBufferTypeTexture(const std::pair<int, int> resolution, const BuffType bufferType, const bool highPrecision, const std::optional<TextureFormat> format, const std::optional<TextureType> textureType,
+    void GLTexture::createBufferTypeTexture(const std::pair<int, int> resolution, const BufferType bufferType, const bool highPrecision, const std::optional<TextureFormat> format, const std::optional<TextureType> textureType,
                                             const std::optional<TextureWrap> wrap, const std::optional<TextureFilter> filter) {
         glCreateTextures(GL_TEXTURE_2D, 1, &m_texture);
         setTextureWrap(wrap.value_or(TextureWrap::CLAMP_TO_BORDER));
 
         switch (bufferType) {
-            case BuffType::COLOR:
+            case BufferType::COLOR:
                 m_textureType = TextureType::COLOR;
                 setTextureFilter(filter.value_or(TextureFilter::LINEAR));
                 glTextureStorage2D(m_texture, 1, format.has_value() ? convertTextureFormatToGL(format.value()) : (highPrecision ? GL_RGBA32F : GL_RGBA8), resolution.first, resolution.second);
                 break;
-            case BuffType::DEPTH:
+            case BufferType::DEPTH:
                 m_textureType = TextureType::DEPTH;
                 setTextureFilter(filter.value_or(TextureFilter::NEAREST));
                 glTextureStorage2D(m_texture, 1, format.has_value() ? convertTextureFormatToGL(format.value()) : (highPrecision ? GL_DEPTH32F_STENCIL8 : GL_DEPTH24_STENCIL8), resolution.first, resolution.second);
@@ -184,7 +186,7 @@ namespace Kita {
         }
     }
 
-    void GLTexture::createBufferTypeTextureArray(const std::pair<int, int> resolution, const BuffType bufferType, const bool highPrecision, const int layersCount, const std::optional<TextureFormat> format) {
+    void GLTexture::createBufferTypeTextureArray(const std::pair<int, int> resolution, const BufferType bufferType, const bool highPrecision, const int layersCount, const std::optional<TextureFormat> format) {
         glCreateTextures(GL_TEXTURE_2D_ARRAY, 1, &m_texture);
         glTextureParameteri(m_texture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
         glTextureParameteri(m_texture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
@@ -192,13 +194,13 @@ namespace Kita {
         glTextureParameterfv(m_texture, GL_TEXTURE_BORDER_COLOR, borderColor);
 
         switch (bufferType) {
-            case BuffType::COLOR:
+            case BufferType::COLOR:
                 m_textureType = TextureType::COLOR;
                 glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
                 glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
                 glTextureStorage3D(m_texture, 1, format.has_value() ? convertTextureFormatToGL(format.value()) : (highPrecision ? GL_RGBA32F : GL_RGBA8), resolution.first, resolution.second, layersCount);
                 break;
-            case BuffType::DEPTH:
+            case BufferType::DEPTH:
                 m_textureType = TextureType::DEPTH_ARRAY;
                 glTextureParameteri(m_texture, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
                 glTextureParameteri(m_texture, GL_TEXTURE_COMPARE_FUNC, GL_GEQUAL);
@@ -473,8 +475,12 @@ namespace Kita {
 
         switch (m_textureFilter) {
             case TextureFilter::NEAREST:
+                glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
                 break;
             case TextureFilter::LINEAR:
+                glTextureParameteri(m_texture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glTextureParameteri(m_texture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
                 break;
         }
     }

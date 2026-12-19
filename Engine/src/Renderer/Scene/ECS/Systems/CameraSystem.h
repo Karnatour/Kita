@@ -1,7 +1,7 @@
 #pragma once
 #include "System.h"
 #include "../../../../Core/DllTemplate.h"
-#include "../../../Buffers/UniformBuffer.h"
+#include "../../../Buffers/GpuBuffers/UniformBuffer.h"
 #include "../../../Util/CameraUtil.h"
 
 namespace Kita {

@@ -4,11 +4,11 @@
 #include <magic_enum/magic_enum.hpp>
 
 namespace Kita {
-    GLenum GLRendererAPI::convertBufferTypeToInternalFormat(const BuffType buffer) {
+    GLenum GLRendererAPI::convertBufferTypeToInternalFormat(const BufferType buffer) {
         switch (buffer) {
-            case BuffType::COLOR:
+            case BufferType::COLOR:
                 return GL_RGBA8;
-            case BuffType::DEPTH:
+            case BufferType::DEPTH:
                 return GL_DEPTH24_STENCIL8;
             default:
                 KITA_ENGINE_ERROR("Unknown bufferType when trying to convert BufferType to GL Internal format");
@@ -16,11 +16,11 @@ namespace Kita {
         }
     }
 
-    GLenum GLRendererAPI::convertBufferTypeToGL(const BuffType buffer) {
+    GLenum GLRendererAPI::convertBufferTypeToGL(const BufferType buffer) {
         switch (buffer) {
-            case BuffType::COLOR:
+            case BufferType::COLOR:
                 return GL_COLOR;
-            case BuffType::DEPTH:
+            case BufferType::DEPTH:
                 return GL_DEPTH;
             default:
                 KITA_ENGINE_ERROR("Unknown bufferType when trying to convert BufferType to GL");
@@ -38,6 +38,8 @@ namespace Kita {
                 return GL_BLEND;
             case Capability::DEPTH_CLAMP:
                 return GL_DEPTH_CLAMP;
+            case Capability::TEXTURE_CUBEMAP_SEAMLESS:
+                return GL_TEXTURE_CUBE_MAP_SEAMLESS;
             default:
                 KITA_ENGINE_ERROR("Trying to convert unknown capability to GL variation {} ", magic_enum::enum_name(capability));
                 return GL_NONE;
@@ -146,6 +148,21 @@ namespace Kita {
         }
     }
 
+    GLenum GLRendererAPI::convertParameterToGL(const Parameter parameter) {
+        switch (parameter) {
+            case Parameter::NUMBER_OF_EXTENSIONS:
+                return GL_NUM_EXTENSIONS;
+            case Parameter::UNIFORM_BUFFER_OFFSET_ALIGNMENT:
+                return GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT;
+            case Parameter::SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT:
+                return GL_SHADER_STORAGE_BUFFER_OFFSET_ALIGNMENT;
+            default:
+                KITA_ENGINE_ERROR("Trying to convert unknown Parameter to GL variation {} ", magic_enum::enum_name(parameter));
+                return GL_NONE;
+
+        }
+    }
+
     void GLRendererAPI::setupDebug() {
         glEnable(GL_DEBUG_OUTPUT);
         glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
@@ -177,26 +194,26 @@ namespace Kita {
         glDisable(convertCapabilityToGL(capability));
     }
 
-    void GLRendererAPI::enableBufferWrite(const BuffType bufferType) {
+    void GLRendererAPI::enableBufferWrite(const BufferType bufferType) {
         switch (bufferType) {
-            case BuffType::COLOR:
+            case BufferType::COLOR:
                 //Enable all channels
                 glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
                 break;
-            case BuffType::DEPTH:
+            case BufferType::DEPTH:
                 glDepthMask(GL_TRUE);
                 glStencilMask(GL_TRUE);
                 break;
         }
     }
 
-    void GLRendererAPI::disableBufferWrite(const BuffType bufferType) {
+    void GLRendererAPI::disableBufferWrite(const BufferType bufferType) {
         switch (bufferType) {
-            case BuffType::COLOR:
+            case BufferType::COLOR:
                 //Disable all channels
                 glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
                 break;
-            case BuffType::DEPTH:
+            case BufferType::DEPTH:
                 glDepthMask(GL_FALSE);
                 glStencilMask(GL_FALSE);
                 break;
@@ -268,10 +285,10 @@ namespace Kita {
         glDrawArrays(convertDrawModeToGL(mode), 0, static_cast<GLsizei>(verticesCount));
     }
 
-    void GLRendererAPI::multiDrawArraysIndirect(const DrawMode mode, const size_t drawCount) {
+    void GLRendererAPI::multiDrawArraysIndirect(const DrawMode mode, const size_t offset, const size_t drawCount) {
         KITA_ENGINE_PROFILE("Multi Draw Arrays Indirect");
 
-        glMultiDrawArraysIndirect(convertDrawModeToGL(mode), nullptr, static_cast<GLsizei>(drawCount), 0);
+        glMultiDrawArraysIndirect(convertDrawModeToGL(mode), reinterpret_cast<const void*>(offset), static_cast<GLsizei>(drawCount), 0);
     }
 
     void GLRendererAPI::drawElements(const DrawMode mode, const size_t indicesCount) {
@@ -280,10 +297,10 @@ namespace Kita {
         glDrawElements(convertDrawModeToGL(mode), static_cast<GLsizei>(indicesCount),GL_UNSIGNED_INT, nullptr);
     }
 
-    void GLRendererAPI::multiDrawElementsIndirect(const DrawMode mode, const size_t drawCount) {
+    void GLRendererAPI::multiDrawElementsIndirect(const DrawMode mode, const size_t offset, const size_t drawCount) {
         KITA_ENGINE_PROFILE("Multi Draw Elements Indirect");
 
-        glMultiDrawElementsIndirect(convertDrawModeToGL(mode),GL_UNSIGNED_INT, nullptr, static_cast<GLsizei>(drawCount), 0);
+        glMultiDrawElementsIndirect(convertDrawModeToGL(mode),GL_UNSIGNED_INT, reinterpret_cast<const void*>(offset), static_cast<GLsizei>(drawCount), 0);
     }
 
     bool GLRendererAPI::isExtensionSupported(const Extension extension) {
@@ -294,8 +311,7 @@ namespace Kita {
                 break;
         }
 
-        GLint numExtensions;
-        glGetIntegerv(GL_NUM_EXTENSIONS, &numExtensions);
+        const GLint numExtensions = static_cast<GLint>(queryParameterInt(Parameter::NUMBER_OF_EXTENSIONS));
         for (GLint i = 0; i < numExtensions; i++) {
             if (extensionName == std::string(reinterpret_cast<const char*>(glGetStringi(GL_EXTENSIONS, i)))) {
                 return true;
@@ -303,6 +319,30 @@ namespace Kita {
         }
 
         return false;
+    }
+
+    bool GLRendererAPI::queryParameterBool(const Parameter parameter) {
+        GLboolean result;
+        glGetBooleanv(convertParameterToGL(parameter), &result);
+        return result == GL_TRUE;
+    }
+
+    int GLRendererAPI::queryParameterInt(const Parameter parameter) {
+        GLint result;
+        glGetIntegerv(convertParameterToGL(parameter), &result);
+        return static_cast<int>(result);
+    }
+
+    float GLRendererAPI::queryParameterFloat(const Parameter parameter) {
+        GLfloat result;
+        glGetFloatv(convertParameterToGL(parameter), &result);
+        return static_cast<float>(result);
+    }
+
+    double GLRendererAPI::queryParameterDouble(const Parameter parameter) {
+        GLdouble result;
+        glGetDoublev(convertParameterToGL(parameter), &result);
+        return static_cast<double>(result);
     }
 
     void GLRendererAPI::debugCallback(GLenum source, GLenum type, GLuint id, const GLenum severity, GLsizei /*length*/, GLchar const* message, void const* /*user_param*/) {

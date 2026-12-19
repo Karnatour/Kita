@@ -31,11 +31,11 @@ namespace Kita {
 
     void LightShadowSystem::createBuffersIfMissing(Scene& scene) {
         if (m_lightSSBO == nullptr) {
-            m_lightSSBO = ShaderStorageBuffer::createPtr(sizeof(glm::ivec4) + sizeof(LightSSBOLayout) * LightSSBOLayout::INITIAL_LIGHT_CAPACITY_COUNT, nullptr);
+            m_lightSSBO = std::make_unique<ShaderStorageBuffer>(GpuBuffer::StorageType::PERSISTENT, sizeof(glm::ivec4) + sizeof(LightSSBOLayout) * LightSSBOLayout::INITIAL_LIGHT_CAPACITY_COUNT, nullptr);
         }
 
         if (m_directionalShadowUBO == nullptr) {
-            m_directionalShadowUBO = UniformBuffer::createPtr(sizeof(DirectionalShadowUBOLayout), nullptr);
+            m_directionalShadowUBO = std::make_unique<UniformBuffer>(GpuBuffer::StorageType::IMMUTABLE, sizeof(DirectionalShadowUBOLayout), nullptr);
         }
 
         auto dirShadowComponent = scene.contextGet<DirectionalShadowComponent>();
@@ -48,7 +48,7 @@ namespace Kita {
         if (m_lightFBO == nullptr || m_cascadeCount != cascadeCount) {
             m_cascadeCount = cascadeCount;
 
-            m_lightFBO = FrameBuffer::createPtr(properties.resolution, {{.bufT = BuffType::DEPTH, .attT = FrameBuffer::AttachType::TEXTURE}}, true, m_cascadeCount);
+            m_lightFBO = FrameBuffer::createPtr(properties.resolution, {{.bufT = BufferType::DEPTH, .attT = FrameBuffer::AttachType::TEXTURE}}, true, m_cascadeCount);
 
             const std::string cascadeCountStr = std::to_string(DirectionalShadowUBOLayout::MAX_CASCADES);
             auto& assetManager = Engine::getEngine()->getAssetManager();
@@ -134,7 +134,7 @@ namespace Kita {
         std::memcpy(buffer.data() + sizeof(glm::ivec4), lightSSBOData.data(), lightSSBOData.size() * sizeof(LightSSBOLayout));
 
         m_lightSSBO->bind(0);
-        m_lightSSBO->upload(buffer.size(), buffer.data());
+        m_lightSSBO->upload(0, buffer.size(), buffer.data());
     }
 
     void LightShadowSystem::uploadDirectionalLightData(Scene& scene) const {
@@ -181,7 +181,7 @@ namespace Kita {
         dirLightUBOData.params = glm::ivec4(m_cascadeCount, -1, -1, -1);
 
         m_directionalShadowUBO->bind(1);
-        m_directionalShadowUBO->upload(sizeof(DirectionalShadowUBOLayout), &dirLightUBOData);
+        m_directionalShadowUBO->upload(0,sizeof(DirectionalShadowUBOLayout), &dirLightUBOData);
     }
 
     LightShadowSystem::LightSSBOLayout LightShadowSystem::convertLightToSSBOLayout(const Entity entity, const LightProperties& properties) {

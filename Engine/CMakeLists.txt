@@ -35,16 +35,12 @@ add_library(KitaEngine SHARED
         src/Window/Callbacks/KeyboardCallbacks.h
         src/Window/Callbacks/MouseCallbacks.cpp
         src/Window/Callbacks/MouseCallbacks.h
-        src/Renderer/Buffers/VertexBuffer.cpp
-        src/Renderer/Buffers/VertexBuffer.h
+        src/Renderer/Buffers/GpuBuffers/VertexBuffer.cpp
+        src/Renderer/Buffers/GpuBuffers/VertexBuffer.h
         src/Renderer/Buffers/VertexArray.cpp
         src/Renderer/Buffers/VertexArray.h
-        src/Renderer/Buffers/IndexBuffer.cpp
-        src/Renderer/Buffers/IndexBuffer.h
-        src/Renderer/GraphicsAPI/OpenGL/GLBuffers/GLVertexBuffer.cpp
-        src/Renderer/GraphicsAPI/OpenGL/GLBuffers/GLVertexBuffer.h
-        src/Renderer/GraphicsAPI/OpenGL/GLBuffers/GLIndexBuffer.cpp
-        src/Renderer/GraphicsAPI/OpenGL/GLBuffers/GLIndexBuffer.h
+        src/Renderer/Buffers/GpuBuffers/IndexBuffer.cpp
+        src/Renderer/Buffers/GpuBuffers/IndexBuffer.h
         src/Renderer/GraphicsAPI/OpenGL/GLBuffers/GLVertexArray.cpp
         src/Renderer/GraphicsAPI/OpenGL/GLBuffers/GLVertexArray.h
         src/Renderer/Renderer.cpp
@@ -73,10 +69,8 @@ add_library(KitaEngine SHARED
         src/Renderer/Util/CameraUtil.h
         src/Core/Time.cpp
         src/Core/Time.h
-        src/Renderer/Buffers/UniformBuffer.cpp
-        src/Renderer/Buffers/UniformBuffer.h
-        src/Renderer/GraphicsAPI/OpenGL/GLBuffers/GLUniformBuffer.cpp
-        src/Renderer/GraphicsAPI/OpenGL/GLBuffers/GLUniformBuffer.h
+        src/Renderer/Buffers/GpuBuffers/UniformBuffer.cpp
+        src/Renderer/Buffers/GpuBuffers/UniformBuffer.h
         src/Renderer/Util/GeometryUtil.h
         src/Assets/KAsset.cpp
         src/Assets/KAsset.h
@@ -87,10 +81,8 @@ add_library(KitaEngine SHARED
         src/Renderer/Scene/ECS/Entity.h
         src/Renderer/Util/LightUtil.cpp
         src/Renderer/Util/LightUtil.h
-        src/Renderer/Buffers/ShaderStorageBuffer.cpp
-        src/Renderer/Buffers/ShaderStorageBuffer.h
-        src/Renderer/GraphicsAPI/OpenGL/GLBuffers/GLShaderStorageBuffer.cpp
-        src/Renderer/GraphicsAPI/OpenGL/GLBuffers/GLShaderStorageBuffer.h
+        src/Renderer/Buffers/GpuBuffers/ShaderStorageBuffer.cpp
+        src/Renderer/Buffers/GpuBuffers/ShaderStorageBuffer.h
         src/Renderer/Buffers/FrameBuffer.cpp
         src/Renderer/Buffers/FrameBuffer.h
         src/Renderer/GraphicsAPI/OpenGL/GLBuffers/GLFrameBuffer.cpp
@@ -190,11 +182,9 @@ add_library(KitaEngine SHARED
         src/World/Generation/ChunkData.cpp
         src/Physics/PlayerContactListener.cpp
         src/Physics/PlayerContactListener.h
-        src/Renderer/Buffers/DrawCommandBuffer.cpp
-        src/Renderer/Buffers/DrawCommandBuffer.h
+        src/Renderer/Buffers/GpuBuffers/DrawCommandBuffer.cpp
+        src/Renderer/Buffers/GpuBuffers/DrawCommandBuffer.h
         src/Renderer/Properties/DrawCommandProperties.h
-        src/Renderer/GraphicsAPI/OpenGL/GLBuffers/GLDrawCommandBuffer.cpp
-        src/Renderer/GraphicsAPI/OpenGL/GLBuffers/GLDrawCommandBuffer.h
         src/World/Render/ChunkRenderPool.cpp
         src/World/Render/ChunkRenderPool.h
         src/Renderer/Scene/ECS/Systems/EnvironmentSystem.cpp
@@ -229,6 +219,10 @@ add_library(KitaEngine SHARED
         src/Renderer/Frustum/Frustum.h
         src/Renderer/Frustum/AABB.cpp
         src/Renderer/Frustum/AABB.h
+        src/Renderer/Buffers/GpuBuffers/GpuBuffer.cpp
+        src/Renderer/Buffers/GpuBuffers/GpuBuffer.h
+        src/Renderer/GraphicsAPI/OpenGL/GLBuffers/GLGpuBuffer.cpp
+        src/Renderer/GraphicsAPI/OpenGL/GLBuffers/GLGpuBuffer.h
 )
 
 #Multithreaded compilation
@@ -299,5 +293,4 @@ target_include_directories(KitaEngine PUBLIC ${PROJECT_SOURCE_DIR}/include)
 target_precompile_headers(KitaEngine PRIVATE ${PROJECT_SOURCE_DIR}/src/kitapch.h)
 
 #Add compile definitions for DLL
-target_compile_definitions(KitaEngine PRIVATE KITAENGINE_EXPORTS $<$<CONFIG:Debug>:KITA_BUILD_DEBUG>
-)
+target_compile_definitions(KitaEngine PRIVATE KITAENGINE_EXPORTS PUBLIC $<$<CONFIG:Debug>:KITA_BUILD_DEBUG>)

@@ -7,10 +7,10 @@ namespace Kita {
     GLVertexArray::GLVertexArray(const std::unique_ptr<VertexBuffer>& vbo, const std::unique_ptr<IndexBuffer>& ibo) : VertexArray() {
         glCreateVertexArrays(1, &m_vao);
 
-        if (vbo != nullptr && vbo->getVBO() != 0) {
+        if (vbo != nullptr && vbo->getGpuBuffer().getHandle() != 0) {
             attachVBO(*vbo);
         }
-        if (ibo != nullptr && ibo->getIBO() != 0) {
+        if (ibo != nullptr && ibo->getGpuBuffer().getHandle() != 0) {
             attachIBO(*ibo);
         }
     }
@@ -23,7 +23,7 @@ namespace Kita {
     }
 
     void GLVertexArray::attachVBO(const VertexBuffer& vbo) {
-        if (vbo.getVBO() != 0) {
+        if (vbo.getGpuBuffer().getHandle() != 0) {
             setupAttributes(vbo);
             return;
         }
@@ -31,8 +31,8 @@ namespace Kita {
     }
 
     void GLVertexArray::attachIBO(const IndexBuffer& ibo) {
-        if (ibo.getIBO() != 0) {
-            glVertexArrayElementBuffer(m_vao, ibo.getIBO());
+        if (ibo.getGpuBuffer().getHandle() != 0) {
+            glVertexArrayElementBuffer(m_vao, ibo.getGpuBuffer().getHandle());
             return;
         }
         KITA_ENGINE_ERROR("[GLVertexArray] Unable to attach IndexBuffer, it has not been created");
@@ -46,7 +46,7 @@ namespace Kita {
     void GLVertexArray::setupAttributes(const VertexBuffer& vbo) {
         const auto& vertexLayout = vbo.getBufferData().getVertexLayout();
 
-        glVertexArrayVertexBuffer(m_vao, 0, vbo.getVBO(), 0, static_cast<GLsizei>(vertexLayout.getStride()));
+        glVertexArrayVertexBuffer(m_vao, 0, vbo.getGpuBuffer().getHandle(), 0, static_cast<GLsizei>(vertexLayout.getStride()));
 
         const auto& attributes = vertexLayout.getVertexAttributes();
         for (size_t i = 0; i < attributes.size(); ++i) {

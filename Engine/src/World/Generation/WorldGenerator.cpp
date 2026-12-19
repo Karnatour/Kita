@@ -8,7 +8,8 @@
 #include <Jolt/Physics/Body/BodyInterface.h>
 
 namespace Kita {
-    WorldGenerator::WorldGenerator(const int octaveCount, const float gain, const float lacunarity) : m_octaveCount(octaveCount), m_gain(gain), m_lacunarity(lacunarity) {
+    WorldGenerator::WorldGenerator(const int octaveCount, const float gain, const float lacunarity) :
+        m_octaveCount(octaveCount), m_gain(gain), m_lacunarity(lacunarity), m_vertexLayout(ChunkRenderPool::getTerrainVertexLayout()) {
         m_noise = Noise::getTerrainNoise(octaveCount, gain, lacunarity);
     }
 
@@ -37,9 +38,9 @@ namespace Kita {
         };
 
         std::vector<std::byte> vertices;
-        vertices.reserve(VERTICES_PER_EDGE * VERTICES_PER_EDGE);
+        vertices.reserve(VERTICES_PER_CHUNK * m_vertexLayout.getStride());
 
-        auto minMaxY = std::make_pair(0.0f, 0.0f);
+        auto minMaxY = std::make_pair(std::numeric_limits<float>::max(), std::numeric_limits<float>::lowest());
         auto& [minY,maxY] = minMaxY;
         for (int z = 0; z < VERTICES_PER_EDGE; ++z) {
             for (int x = 0; x < VERTICES_PER_EDGE; ++x) {

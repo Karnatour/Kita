@@ -22,6 +22,6 @@ namespace Kita {
             KITA_ENGINE_ERROR("GL_ARB_shader_viewport_layer_array is not supported, the engine will exit");
             Engine::getEngine()->stop();
         }
-        glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
+        enableCapability(Capability::TEXTURE_CUBEMAP_SEAMLESS);
     }
 } // Kita

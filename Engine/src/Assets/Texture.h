@@ -111,9 +111,9 @@ namespace Kita {
         ~Texture() override = default;
         virtual std::expected<void, TextureError> createTexture(std::vector<std::filesystem::path> paths, TextureType textureType, std::optional<std::pair<int, int>> resolution = std::nullopt, std::optional<TextureFormat> format = std::nullopt,
                                                                 std::optional<TextureWrap> wrap = std::nullopt, std::optional<TextureFilter> filter = std::nullopt) = 0;
-        virtual void createBufferTypeTexture(std::pair<int, int> resolution, BuffType bufferType, bool highPrecision, std::optional<TextureFormat> format = std::nullopt, std::optional<TextureType> textureType = std::nullopt,
+        virtual void createBufferTypeTexture(std::pair<int, int> resolution, BufferType bufferType, bool highPrecision, std::optional<TextureFormat> format = std::nullopt, std::optional<TextureType> textureType = std::nullopt,
                                              std::optional<TextureWrap> wrap = std::nullopt, std::optional<TextureFilter> filter = std::nullopt) = 0;
-        virtual void createBufferTypeTextureArray(std::pair<int, int> resolution, BuffType bufferType, bool highPrecision, int layersCount, std::optional<TextureFormat> format = std::nullopt) = 0;
+        virtual void createBufferTypeTextureArray(std::pair<int, int> resolution, BufferType bufferType, bool highPrecision, int layersCount, std::optional<TextureFormat> format = std::nullopt) = 0;
         virtual void bind(unsigned int position) = 0;
         virtual void destroy() = 0;
         virtual void generateMipmaps() = 0;

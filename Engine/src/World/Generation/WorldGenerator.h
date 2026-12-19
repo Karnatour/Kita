@@ -26,5 +26,6 @@ namespace Kita {
         float m_gain;
         float m_lacunarity;
         FastNoise::SmartNode<> m_noise;
+        VertexLayout m_vertexLayout;
     };
 } // Kita

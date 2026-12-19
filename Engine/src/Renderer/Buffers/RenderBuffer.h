@@ -13,7 +13,7 @@ namespace Kita {
         RenderBuffer& operator=(RenderBuffer&&) = delete;
         virtual ~RenderBuffer() = default;
 
-        [[nodiscard]] static std::unique_ptr<RenderBuffer> createPtr(const std::pair<int, int>& resolution, BuffType bufferType);
+        [[nodiscard]] static std::unique_ptr<RenderBuffer> createPtr(const std::pair<int, int>& resolution, BufferType bufferType);
 
         virtual void bind() = 0;
         virtual void destroy() = 0;
@@ -22,10 +22,10 @@ namespace Kita {
         std::pair<int, int> getResolution() const;
 
     protected:
-        RenderBuffer(const std::pair<int, int>& resolution, BuffType bufferType);
+        RenderBuffer(const std::pair<int, int>& resolution, BufferType bufferType);
 
         unsigned int m_rbo = 0;
         std::pair<int, int> m_resolution;
-        BuffType m_bufferType;
+        BufferType m_bufferType;
     };
 } // Kita

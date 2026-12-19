@@ -44,7 +44,7 @@ namespace Kita {
     void GeometrySystem::onViewportResized(const ViewportResized& event) {
         if (m_transparentFBO != nullptr) {
             m_transparentFBO->resize(event.getResolution());
-            m_transparentFBO->attachExternalTexture(BuffType::DEPTH, *Engine::getEngine()->getRenderer().getMainFramebuffer().getDepthTexture());
+            m_transparentFBO->attachExternalTexture(BufferType::DEPTH, *Engine::getEngine()->getRenderer().getMainFramebuffer().getDepthTexture());
         }
     }
 
@@ -80,20 +80,20 @@ namespace Kita {
             m_transparentFBO = FrameBuffer::createPtr(
                 renderer.getViewport(),
                 {
-                    FrameBuffer::AttachInfo{.bufT = BuffType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE, .format = Texture::TextureFormat::RGBA16F, .type = Texture::TextureType::ACCUMULATION},
-                    FrameBuffer::AttachInfo{.bufT = BuffType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE, .format = Texture::TextureFormat::R8, .type = Texture::TextureType::REVEALAGE}
+                    FrameBuffer::AttachInfo{.bufT = BufferType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE, .format = Texture::TextureFormat::RGBA16F, .type = Texture::TextureType::ACCUMULATION},
+                    FrameBuffer::AttachInfo{.bufT = BufferType::COLOR, .attT = FrameBuffer::AttachType::TEXTURE, .format = Texture::TextureFormat::R8, .type = Texture::TextureType::REVEALAGE}
                 });
-            m_transparentFBO->attachExternalTexture(BuffType::DEPTH, *renderer.getMainFramebuffer().getDepthTexture());
+            m_transparentFBO->attachExternalTexture(BufferType::DEPTH, *renderer.getMainFramebuffer().getDepthTexture());
         }
 
-        renderer.disableBufferWrite(BuffType::DEPTH);
+        renderer.disableBufferWrite(BufferType::DEPTH);
         renderer.enableCapability(Capability::BLEND);
         renderer.setBlendFuncForTarget(0, BlendFunc::ONE, BlendFunc::ONE);
         renderer.setBlendFuncForTarget(1, BlendFunc::ZERO, BlendFunc::ONE_MINUS_SRC_COLOR);
 
         m_transparentFBO->bind();
-        m_transparentFBO->clear(BuffType::COLOR, 0, glm::vec4(0.0f)); // accumulation buffer
-        m_transparentFBO->clear(BuffType::COLOR, 1, glm::vec4(1.0f)); // revealage buffer
+        m_transparentFBO->clear(BufferType::COLOR, 0, glm::vec4(0.0f)); // accumulation buffer
+        m_transparentFBO->clear(BufferType::COLOR, 1, glm::vec4(1.0f)); // revealage buffer
 
         for (const auto& [entity, childrenComponent, transformationComponent] : m_scene.view<ChildrenComponent, TransformationComponent, RenderInMainPass>().each()) {
             renderLayer<RenderInTransparentLayer>(childrenComponent.children, transformationComponent.worldModel);
@@ -101,7 +101,7 @@ namespace Kita {
 
         renderer.getMainFramebuffer().bind();
         renderer.disableCapability(Capability::BLEND);
-        renderer.enableBufferWrite(BuffType::DEPTH);
+        renderer.enableBufferWrite(BufferType::DEPTH);
     }
 
     void GeometrySystem::renderComposite() {
@@ -111,7 +111,7 @@ namespace Kita {
         auto& renderer = Engine::getEngine()->getRenderer();
         auto& assetManager = Engine::getEngine()->getAssetManager();
 
-        renderer.disableBufferWrite(BuffType::DEPTH);
+        renderer.disableBufferWrite(BufferType::DEPTH);
         renderer.setDepthFunc(DepthFunction::ALWAYS);
         renderer.enableCapability(Capability::BLEND);
         renderer.setBlendFunc(BlendFunc::SRC_ALPHA, BlendFunc::ONE_MINUS_SRC_ALPHA);
@@ -125,7 +125,7 @@ namespace Kita {
 
         renderer.disableCapability(Capability::BLEND);
         renderer.setDepthFunc(DepthFunction::GREATER);
-        renderer.enableBufferWrite(BuffType::DEPTH);
+        renderer.enableBufferWrite(BufferType::DEPTH);
     }
 
     std::array<Texture*, 11> GeometrySystem::fetchTextures(const AssetManager& assetManager, const MaterialComponent& materialCmp) const {

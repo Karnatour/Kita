@@ -42,13 +42,13 @@ namespace Kita {
         glNamedFramebufferTextureLayer(m_fbo, GL_COLOR_ATTACHMENT0, cubemapTexture.getTexture(), mipmapLevel, faceIndex);
     }
 
-    void GLFrameBuffer::attachExternalTexture(const BuffType bufferType, const Texture& texture) {
+    void GLFrameBuffer::attachExternalTexture(const BufferType bufferType, const Texture& texture) {
         m_resolution = texture.getResolution();
         switch (bufferType) {
-            case BuffType::COLOR:
+            case BufferType::COLOR:
                 glNamedFramebufferTexture(m_fbo, GL_COLOR_ATTACHMENT0, texture.getTexture(), 0);
                 break;
-            case BuffType::DEPTH:
+            case BufferType::DEPTH:
                 glNamedFramebufferTexture(m_fbo, GL_DEPTH_STENCIL_ATTACHMENT, texture.getTexture(), 0);
                 break;
             default:
@@ -66,7 +66,7 @@ namespace Kita {
         verifyBuild();
     }
 
-    void GLFrameBuffer::clear(const BuffType type, const size_t target, const glm::vec4& value) {
+    void GLFrameBuffer::clear(const BufferType type, const size_t target, const glm::vec4& value) {
         glClearNamedFramebufferfv(m_fbo, GLRendererAPI::convertBufferTypeToGL(type), static_cast<GLint>(target), glm::value_ptr(value));
     }
 
@@ -91,14 +91,14 @@ namespace Kita {
         }
     }
 
-    void GLFrameBuffer::createAndAttachRenderBuffer(const BuffType bufferType) {
+    void GLFrameBuffer::createAndAttachRenderBuffer(const BufferType bufferType) {
         KITA_ENGINE_INFO("Creating RBO at {}x{}", m_resolution.first, m_resolution.second);
         switch (bufferType) {
-            case BuffType::COLOR:
+            case BufferType::COLOR:
                 m_colorRenderBuffer = RenderBuffer::createPtr(m_resolution, bufferType);
                 glNamedFramebufferRenderbuffer(m_fbo, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, m_colorRenderBuffer->getRBO());
                 break;
-            case BuffType::DEPTH:
+            case BufferType::DEPTH:
                 m_depthRenderBuffer = RenderBuffer::createPtr(m_resolution, bufferType);
                 glNamedFramebufferRenderbuffer(m_fbo, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_depthRenderBuffer->getRBO());
                 break;
@@ -108,10 +108,10 @@ namespace Kita {
         }
     }
 
-    void GLFrameBuffer::createAndAttachTexture(const BuffType bufferType, const bool highPrecision, const std::optional<Texture::TextureFormat> format, const std::optional<Texture::TextureType> textureType,
+    void GLFrameBuffer::createAndAttachTexture(const BufferType bufferType, const bool highPrecision, const std::optional<Texture::TextureFormat> format, const std::optional<Texture::TextureType> textureType,
                                                const std::optional<Texture::TextureWrap> textureWrap, const std::optional<Texture::TextureFilter> textureFilter) {
         switch (bufferType) {
-            case BuffType::COLOR: {
+            case BufferType::COLOR: {
                 auto& colorTexture = m_colorTextures.emplace_back(Texture::createPtr());
                 m_layers > 1
                     ? colorTexture->createBufferTypeTextureArray(m_resolution, bufferType, highPrecision, m_layers, format)
@@ -119,7 +119,7 @@ namespace Kita {
                 glNamedFramebufferTexture(m_fbo, GL_COLOR_ATTACHMENT0 + static_cast<GLenum>(m_colorTextures.size() - 1), colorTexture->getTexture(), 0);
                 break;
             }
-            case BuffType::DEPTH:
+            case BufferType::DEPTH:
                 m_depthTexture = Texture::createPtr();
                 m_layers > 1
                     ? m_depthTexture->createBufferTypeTextureArray(m_resolution, bufferType, highPrecision, m_layers, format)

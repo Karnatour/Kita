@@ -1,8 +1,8 @@
 #pragma once
 #include "System.h"
 #include "../../../../Core/DllTemplate.h"
-#include "../../../Buffers/ShaderStorageBuffer.h"
-#include "../../../Buffers/UniformBuffer.h"
+#include "../../../Buffers/GpuBuffers/UniformBuffer.h"
+#include "../../../Buffers/GpuBuffers/ShaderStorageBuffer.h"
 #include "../../../Properties/LightShadowProperties.h"
 #include "../Entity.h"
 #include "../../../../Assets/AssetManager.h"

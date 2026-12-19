@@ -4,7 +4,7 @@
 #include "../../Renderer/Frustum/Frustum.h"
 #include "../../Assets/AssetManager.h"
 #include "../../Core/DllTemplate.h"
-#include "../../Renderer/Buffers/DrawCommandBuffer.h"
+#include "../../Renderer/Buffers/GpuBuffers/DrawCommandBuffer.h"
 #include "../../Renderer/Properties/DrawCommandProperties.h"
 
 namespace Kita {
@@ -13,6 +13,7 @@ namespace Kita {
         static constexpr unsigned int INVALID_SLOT = std::numeric_limits<unsigned int>::max();
 
         explicit ChunkRenderPool(unsigned int maxChunks);
+        static VertexLayout getTerrainVertexLayout();
         void render(glm::vec2 camXZ, const Frustum& frustum, float cullDistanceOffset = 0);
         unsigned int addChunk(const NodeKey& key, const std::vector<std::byte>& vertices, std::pair<float, float> minMaxY);
         void show(unsigned int slot);
@@ -23,7 +24,6 @@ namespace Kita {
 
     private:
         float nodeDistanceSq(unsigned int slot, glm::vec2 camXZ) const;
-        VertexLayout getTerrainVertexLayout();
         void updateCommands(glm::vec2 camXZ);
         std::vector<unsigned int> createIndices();
 
